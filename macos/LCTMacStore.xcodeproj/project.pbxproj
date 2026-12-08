@@ -1,0 +1,351 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		DDCA2445D9520FD836555464 /* Build StoreCaptionSession.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = F33DF38F7F1C1D94EBD08C8D /* StoreCaptionSession.swift */;
+		};
+		184C4CCDC9563C5A72421D8E /* Build StoreCaptionsApp.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = 21F273475D65BE63A02F10E6 /* StoreCaptionsApp.swift */;
+		};
+		D9937D6D45A7B9AAE8D7398A /* Build AudioSource.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = 53D4DB3FE41F2181A6AE82D4 /* AudioSource.swift */;
+		};
+		A6D062240A1187BB8A37D356 /* Build SourceLanguage.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = E76B4B79267D7D6ECD8A871F /* SourceLanguage.swift */;
+		};
+		78112B843B610146FBEF5D06 /* Build TranscriptionResult.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = 967E5176DAF317E12B64B7C2 /* TranscriptionResult.swift */;
+		};
+		E77B48541B8F79261EBFF6C5 /* Build MicrophoneCapture.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = AA4001CE8C854522F296D919 /* MicrophoneCapture.swift */;
+		};
+		C35974A6747DC519404A9BE2 /* Build MicrophoneFormatConverter.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = B8E6AD1F626CE02781198851 /* MicrophoneFormatConverter.swift */;
+		};
+		7F74223EE2DFBF3C3033FF6E /* Build SpeechAnalyzerService.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = DD03DA78EC405C81982966F0 /* SpeechAnalyzerService.swift */;
+		};
+		77DCEBBE29A8C1862419F500 /* Build SpeechRecognitionEngine.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = 08CCEA852A0599EC72548B89 /* SpeechRecognitionEngine.swift */;
+		};
+		5E47437076DE08A4BF0D04D3 /* Build SpeechTranscriberEngine.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = 1457AD251306C497189FF48E /* SpeechTranscriberEngine.swift */;
+		};
+		60CCFFC52B95446CBC224D53 /* Build TranscriberResultMapper.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = 7C538B936F7B28D98485F0BE /* TranscriberResultMapper.swift */;
+		};
+		D528CF278076C04FAFB70F6A /* Build AppIcon.icns */ = {
+			isa = PBXBuildFile;
+			fileRef = C28CF7C23B98F4AA448073C7 /* AppIcon.icns */;
+		};
+		6A221210AA5E0541CC9A3365 /* Build PrivacyInfo.xcprivacy */ = {
+			isa = PBXBuildFile;
+			fileRef = DD373D619D8E909847857232 /* PrivacyInfo.xcprivacy */;
+		};
+		F33DF38F7F1C1D94EBD08C8D /* StoreCaptionSession.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LCTMac/AppStore/StoreCaptionSession.swift;
+			sourceTree = "<group>";
+		};
+		21F273475D65BE63A02F10E6 /* StoreCaptionsApp.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LCTMac/AppStore/StoreCaptionsApp.swift;
+			sourceTree = "<group>";
+		};
+		53D4DB3FE41F2181A6AE82D4 /* AudioSource.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LCTMac/Models/AudioSource.swift;
+			sourceTree = "<group>";
+		};
+		E76B4B79267D7D6ECD8A871F /* SourceLanguage.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LCTMac/Models/SourceLanguage.swift;
+			sourceTree = "<group>";
+		};
+		967E5176DAF317E12B64B7C2 /* TranscriptionResult.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LCTMac/Models/TranscriptionResult.swift;
+			sourceTree = "<group>";
+		};
+		AA4001CE8C854522F296D919 /* MicrophoneCapture.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LCTMac/Services/MicrophoneCapture.swift;
+			sourceTree = "<group>";
+		};
+		B8E6AD1F626CE02781198851 /* MicrophoneFormatConverter.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LCTMac/Services/MicrophoneFormatConverter.swift;
+			sourceTree = "<group>";
+		};
+		DD03DA78EC405C81982966F0 /* SpeechAnalyzerService.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LCTMac/Services/SpeechAnalyzerService.swift;
+			sourceTree = "<group>";
+		};
+		08CCEA852A0599EC72548B89 /* SpeechRecognitionEngine.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LCTMac/Services/SpeechRecognitionEngine.swift;
+			sourceTree = "<group>";
+		};
+		1457AD251306C497189FF48E /* SpeechTranscriberEngine.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LCTMac/Services/SpeechTranscriberEngine.swift;
+			sourceTree = "<group>";
+		};
+		7C538B936F7B28D98485F0BE /* TranscriberResultMapper.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LCTMac/Services/TranscriberResultMapper.swift;
+			sourceTree = "<group>";
+		};
+		C28CF7C23B98F4AA448073C7 /* AppIcon.icns */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = image.icns;
+			path = LCTMac/Resources/AppIcon.icns;
+			sourceTree = "<group>";
+		};
+		DD373D619D8E909847857232 /* PrivacyInfo.xcprivacy */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xml;
+			path = AppStore/PrivacyInfo.xcprivacy;
+			sourceTree = "<group>";
+		};
+		E354C1D9EFA7F51639E95759 /* Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = AppStore/Info.plist;
+			sourceTree = "<group>";
+		};
+		34811DD484F7A9E7E28BD386 /* LCTMac.entitlements */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = AppStore/LCTMac.entitlements;
+			sourceTree = "<group>";
+		};
+		5F807B1697C78733FA37307E /* ExportOptions.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = AppStore/ExportOptions.plist;
+			sourceTree = "<group>";
+		};
+		3EAC0E0FDF738844ABD884F7 /* LCTMac.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			path = LCTMac.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		701784E5657D21FCDB05A475 /* Shared sources */ = {
+			isa = PBXGroup;
+			children = (
+				53D4DB3FE41F2181A6AE82D4 /* AudioSource.swift */,
+				E76B4B79267D7D6ECD8A871F /* SourceLanguage.swift */,
+				967E5176DAF317E12B64B7C2 /* TranscriptionResult.swift */,
+				AA4001CE8C854522F296D919 /* MicrophoneCapture.swift */,
+				B8E6AD1F626CE02781198851 /* MicrophoneFormatConverter.swift */,
+				DD03DA78EC405C81982966F0 /* SpeechAnalyzerService.swift */,
+				08CCEA852A0599EC72548B89 /* SpeechRecognitionEngine.swift */,
+				1457AD251306C497189FF48E /* SpeechTranscriberEngine.swift */,
+				7C538B936F7B28D98485F0BE /* TranscriberResultMapper.swift */,
+			);
+			name = "Shared sources";
+			sourceTree = "<group>";
+		};
+		EE7DA936B5CB293E9AE2FA09 /* Store */ = {
+			isa = PBXGroup;
+			children = (
+				F33DF38F7F1C1D94EBD08C8D /* StoreCaptionSession.swift */,
+				21F273475D65BE63A02F10E6 /* StoreCaptionsApp.swift */,
+				E354C1D9EFA7F51639E95759 /* Info.plist */,
+				34811DD484F7A9E7E28BD386 /* LCTMac.entitlements */,
+				5F807B1697C78733FA37307E /* ExportOptions.plist */,
+				C28CF7C23B98F4AA448073C7 /* AppIcon.icns */,
+				DD373D619D8E909847857232 /* PrivacyInfo.xcprivacy */,
+			);
+			name = "Store";
+			sourceTree = "<group>";
+		};
+		4EDC8BFAFC6BD936B849F38C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				3EAC0E0FDF738844ABD884F7 /* LCTMac.app */,
+			);
+			name = "Products";
+			sourceTree = "<group>";
+		};
+		40330AC15B9B4360CF36A5DF /* Main group */ = {
+			isa = PBXGroup;
+			children = (
+				701784E5657D21FCDB05A475 /* Shared sources */,
+				EE7DA936B5CB293E9AE2FA09 /* Store */,
+				4EDC8BFAFC6BD936B849F38C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CAF85B0888D78F1F83771A07 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DDCA2445D9520FD836555464 /* Build StoreCaptionSession.swift */,
+				184C4CCDC9563C5A72421D8E /* Build StoreCaptionsApp.swift */,
+				D9937D6D45A7B9AAE8D7398A /* Build AudioSource.swift */,
+				A6D062240A1187BB8A37D356 /* Build SourceLanguage.swift */,
+				78112B843B610146FBEF5D06 /* Build TranscriptionResult.swift */,
+				E77B48541B8F79261EBFF6C5 /* Build MicrophoneCapture.swift */,
+				C35974A6747DC519404A9BE2 /* Build MicrophoneFormatConverter.swift */,
+				7F74223EE2DFBF3C3033FF6E /* Build SpeechAnalyzerService.swift */,
+				77DCEBBE29A8C1862419F500 /* Build SpeechRecognitionEngine.swift */,
+				5E47437076DE08A4BF0D04D3 /* Build SpeechTranscriberEngine.swift */,
+				60CCFFC52B95446CBC224D53 /* Build TranscriberResultMapper.swift */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E89B30AA1DC30A6AD8C34610 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D528CF278076C04FAFB70F6A /* Build AppIcon.icns */,
+				6A221210AA5E0541CC9A3365 /* Build PrivacyInfo.xcprivacy */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CAFD6B725820BD8EFB592E21 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E20609128BE34B268B1C1700 /* Project Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+			};
+			name = Debug;
+		};
+		06D9FAC4492C016BD6137653 /* Project Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+			};
+			name = Release;
+		};
+		9CFF64D8AE28E83EB00193AA /* Project configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E20609128BE34B268B1C1700 /* Project Debug */,
+				06D9FAC4492C016BD6137653 /* Project Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		49CF2059FC089A383331E989 /* Target Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = AppStore/LCTMac.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = none;
+				INFOPLIST_FILE = AppStore/Info.plist;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lct.mac;
+				PRODUCT_NAME = LCTMac;
+				SKIP_INSTALL = NO;
+			};
+			name = Debug;
+		};
+		85DB3EA4977AD2ACA15445C7 /* Target Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = AppStore/LCTMac.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = none;
+				INFOPLIST_FILE = AppStore/Info.plist;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lct.mac;
+				PRODUCT_NAME = LCTMac;
+				SKIP_INSTALL = NO;
+			};
+			name = Release;
+		};
+		CE9488645BD954E80511F265 /* Target configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				49CF2059FC089A383331E989 /* Target Debug */,
+				85DB3EA4977AD2ACA15445C7 /* Target Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1A474AF93F1E8501BCCF41DB /* LCTMacStore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CE9488645BD954E80511F265 /* Target configurations */;
+			buildPhases = (
+				CAF85B0888D78F1F83771A07 /* Sources */,
+				CAFD6B725820BD8EFB592E21 /* Frameworks */,
+				E89B30AA1DC30A6AD8C34610 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = LCTMacStore;
+			productName = LCTMac;
+			productReference = 3EAC0E0FDF738844ABD884F7 /* LCTMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B8D2338B916FD855775F09A2 /* Project object */ = {
+			isa = PBXProject;
+			attributes = { LastSwiftUpdateCheck = 2600; };
+			buildConfigurationList = 9CFF64D8AE28E83EB00193AA /* Project configurations */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = 40330AC15B9B4360CF36A5DF /* Main group */;
+			productRefGroup = 4EDC8BFAFC6BD936B849F38C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				1A474AF93F1E8501BCCF41DB /* LCTMacStore */,
+			);
+		};
+	};
+	rootObject = B8D2338B916FD855775F09A2 /* Project object */;
+}
