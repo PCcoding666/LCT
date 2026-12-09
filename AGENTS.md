@@ -45,3 +45,15 @@ run only through the manual delivery job. Merging is not releasing.
 Do not commit build outputs, logs, secrets, or machine-specific agent settings.
 Treat captions, transcripts, and benchmark outputs as potentially sensitive.
 Keep endpoints configurable and never hard-code credentials.
+
+
+## Issue 流程
+
+沿用 SEL 的 issue→方案复核→开工→CI→审查→合并节奏。本仓库默认分支是 `master`。已有 issue 模板（缺陷 / 功能 / 求助）继续使用，不必重复新建。
+
+1. **方案与复核**（`plan-proposed`）。方案写在 issue 正文。`issues: opened` 触发 `.github/workflows/issue-notify.yml` 通知 Grok Bot（secrets：`GROKBOT_ISSUE_WEBHOOK_URL`、`GROKBOT_ISSUE_WEBHOOK_AUTH`）。复核评论以 `<!-- grokbot:plan-review v1 verdict=… -->` 开头。指令见 `docs/agents/grok-bot-prompt.md`。
+2. **开工**（`in-progress`）。维护者回复「开工」后，从最新 `origin/master` 开分支，跑 `cd macos && ./Scripts/run_tests.sh`，向 `master` 开 PR（`Closes #<n>`）。
+3. **审查**（`in-review`）。看「macOS Build and Release」与独立审查。
+4. **合并**（`ready-to-merge`）。维护者确认后 squash 合并。合并不是发布；签名/公证/DMG 只走手动 delivery。`master` 上 push 触发的构建结束后 `deploy-notify.yml` 通知 Grok Bot 只读跟进（`<!-- grokbot:deploy v1 status=… -->`）。
+
+阶段标签：`plan-proposed`、`in-progress`、`in-review`、`ready-to-merge`。
