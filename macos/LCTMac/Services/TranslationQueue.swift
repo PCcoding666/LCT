@@ -63,7 +63,7 @@ class TranslationQueue: ObservableObject {
 
     // MARK: - Callbacks
     var onTranslationComplete: ((TranslationQueueResult) -> Void)?
-    var onStreamingUpdate: ((UUID, String) -> Void)?  // Called on each token during streaming
+    var onStreamingUpdate: ((UUID, String) -> Void)?  // Full caption whenever the visible text changes
 
     // MARK: - Configuration
     private let debounceInterval: TimeInterval
@@ -82,9 +82,7 @@ class TranslationQueue: ObservableObject {
     private var debounceTask: Task<Void, Never>?
     private var lastProcessedText: String = ""
 
-    /// Generation counter to prevent stale streaming tokens from polluting the UI.
-    /// Incremented on each new task. Captured by the onToken closure so that
-    /// tokens arriving after a cancellation/new-task are silently discarded.
+    /// Each new task invalidates streaming updates from earlier tasks.
     private var generation: UInt64 = 0
 
     // MARK: - Initialization
@@ -317,16 +315,10 @@ class TranslationQueue: ObservableObject {
             let latencyMs = try await ollamaService.translateStreaming(
                 text: task.text,
                 context: task.context
-            ) { [weak self] token in
-                // Appended synchronously: the callback already runs on the
-                // MainActor. Hopping through `Task { @MainActor in }` deferred
-                // the append, so the final result below could be built before
-                // the last tokens landed — an empty or truncated translation.
-                guard let self = self else { return }
-                // A newer task has started: discard this stale token.
-                guard self.generation == taskGeneration else { return }
-                self.streamingText += token
-                self.onStreamingUpdate?(task.segmentId, self.streamingText)
+            ) { [weak self] visibleText in
+                guard let self, self.generation == taskGeneration else { return }
+                self.streamingText = visibleText
+                self.onStreamingUpdate?(task.segmentId, visibleText)
             }
 
             guard !Task.isCancelled else { return }

@@ -1,9 +1,8 @@
 import XCTest
 @testable import LCTMac
 
-/// Regression tests for the streaming translation path: the final result must
-/// contain every streamed token, even when the server delivers the content and
-/// the `done` chunk in the same response (the fastest possible stream).
+/// Exercise the queue with real Ollama response framing, including fast streams
+/// and models that put reasoning markers in the translation content.
 @MainActor
 final class TranslationQueueStreamingTests: XCTestCase {
 
@@ -83,5 +82,92 @@ final class TranslationQueueStreamingTests: XCTestCase {
         let result = await translate(queue)
 
         XCTAssertEqual(result?.translatedText, "Hi")
+    }
+
+    /// Replay the same server output as NDJSON and as a single chat response.
+    /// Snapshots are taken at the callback used by the native caption window.
+    private func checkTranslation(
+        chunks: [String],
+        expected: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async throws -> [String] {
+        var snapshots: [String] = []
+        for streaming in [true, false] {
+            let contents = streaming ? chunks : [chunks.joined()]
+            var body = Data()
+            for (index, content) in contents.enumerated() {
+                let json: [String: Any] = [
+                    "message": ["role": "assistant", "content": content],
+                    "done": index == contents.count - 1,
+                ]
+                body.append(try JSONSerialization.data(withJSONObject: json))
+                body.append(0x0A)
+            }
+            InstantStreamProtocol.body = body
+            let queue = makeQueue()
+            queue.useStreaming = streaming
+            queue.onStreamingUpdate = { _, text in snapshots.append(text) }
+            let result = await translate(queue)
+            XCTAssertEqual(result?.success, true, "streaming=\(streaming)", file: file, line: line)
+            XCTAssertEqual(result?.translatedText, expected, "streaming=\(streaming)", file: file, line: line)
+        }
+        XCTAssertEqual(snapshots.last, expected, file: file, line: line)
+        return snapshots
+    }
+
+    func testTranslation_UnmatchedCloseBeforeRevisedAnswer_ReplacesFirstTranslation() async throws {
+        let first = "我在学院读了六个月。"
+        let revised = "我在里德学院读了六个月。"
+        let snapshots = try await checkTranslation(
+            chunks: [first, " </th", "ink>", "\n", "我在里德学院", "读了六个月。"],
+            expected: revised
+        )
+        for snapshot in snapshots {
+            let visible = snapshot.trimmingCharacters(in: .whitespacesAndNewlines)
+            XCTAssertTrue(first.hasPrefix(visible) || revised.hasPrefix(visible), snapshot)
+        }
+    }
+
+    func testTranslation_UnmatchedCloseAtEnd_KeepsJapaneseAnswer() async throws {
+        let answer = "三つの話です。"
+        let snapshots = try await checkTranslation(chunks: [answer, " </", "think>", " \n"], expected: answer)
+        for snapshot in snapshots {
+            XCTAssertTrue(answer.hasPrefix(snapshot.trimmingCharacters(in: .whitespacesAndNewlines)), snapshot)
+        }
+    }
+
+    func testTranslation_SplitReasoningBlocks_NeverAppearInCaptionUpdates() async throws {
+        let answer = "Avant. Après."
+        let snapshots = try await checkTranslation(
+            chunks: ["Avant.", "<th", "ink>hidden", "</thi", "nk>", "[think", "ing]secret", "[/think", "ing]", " Après."],
+            expected: answer
+        )
+        for snapshot in snapshots {
+            XCTAssertTrue(answer.hasPrefix(snapshot), snapshot)
+        }
+    }
+
+    func testTranslation_LiteralBracketsAndComparisons_PreservesText() async throws {
+        for ending in ["<", "["] {
+            _ = try await checkTranslation(
+                chunks: ["2 <", " 5, [", "reference], <t", "ime>. ", ending],
+                expected: "2 < 5, [reference], <time>. " + ending
+            )
+        }
+    }
+
+    func testTranslation_CombiningAccentAfterEachMarker_IsIndependentOfChunkBoundaries() async throws {
+        let answer = "Cafe\u{0301} noir"
+        for chunks in [
+            ["Cafe<think>\u{0301}hidden", "</think>\u{0301} noir"],
+            ["Cafe<think>", "\u{0301}hidden</think>", "\u{0301} noir"],
+        ] {
+            let snapshots = try await checkTranslation(chunks: chunks, expected: answer)
+            for snapshot in snapshots {
+                // The unaccented "Cafe" is a valid intermediate scalar prefix.
+                XCTAssertTrue(answer.unicodeScalars.starts(with: snapshot.unicodeScalars), snapshot)
+            }
+        }
     }
 }
