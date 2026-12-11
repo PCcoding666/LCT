@@ -34,6 +34,8 @@ enum AudioCaptureError: Error, LocalizedError {
 
 /// Audio capture configuration
 struct AudioCaptureConfig {
+    /// Direct distribution can offer screen recording when process tap setup fails.
+    var allowsScreenCaptureFallback: Bool = true
     var captureSystemAudio: Bool = true
     var captureMicrophone: Bool = true
     var sampleRate: Double = 16000  // Whisper expects 16kHz
@@ -399,6 +401,7 @@ class AudioCaptureService: NSObject, ObservableObject, @unchecked Sendable {
         do {
             (tap, firstCallbackLatch) = try makeAndStartSystemAudioTap()
         } catch {
+            guard config.allowsScreenCaptureFallback else { throw error }
             appLog("[AudioCaptureService] ⚠️ Core Audio tap failed (\(error)); falling back to ScreenCaptureKit")
             let hasScreenPermission: Bool
             if let checker = screenPermissionChecker {

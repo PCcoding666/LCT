@@ -401,3 +401,6 @@ LiveCaptionsTranslator-Setup*.exe
 macos/.build/
 macos/.swiftpm/
 macos/LCTMac.app/
+
+# Machine-local Xcode workspace state
+xcuserdata/

@@ -1,5 +1,7 @@
 # LCT macOS 签名与发布指南
 
+For Store signing, capture acceptance and submission, see [Mac App Store and TestFlight](../docs/MAC_APP_STORE_TESTFLIGHT.md).
+
 本文说明两件事：
 
 1. **本地开发**怎么签名，让屏幕录制、麦克风、语音识别的授权在重新构建后保持有效。
