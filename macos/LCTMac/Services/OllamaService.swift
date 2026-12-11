@@ -330,16 +330,12 @@ class OllamaService: ObservableObject {
             let ollamaResponse = try JSONDecoder().decode(OllamaChatResponse.self, from: data)
 
             let latencyMs = Int(Date().timeIntervalSince(startTime) * 1000)
-            var translatedText = ollamaResponse.message?.content ?? ""
-
-            // Clean up the response - remove emoji markers if present
-            translatedText = translatedText.replacingOccurrences(of: "🔤", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
-
-            // Remove any thinking/reasoning tags
-            translatedText = removeThinkingTags(from: translatedText)
+            var output = OllamaTranslationOutput()
+            output.append(ollamaResponse.message?.content ?? "")
+            output.flushPartialMarker()
 
             lastError = nil
-            return (translatedText, latencyMs)
+            return (output.text.trimmingCharacters(in: .whitespacesAndNewlines), latencyMs)
 
         } catch is CancellationError {
             // Deliberate cancellation (pause, ASR rollback, preemption) — not a network failure
@@ -362,11 +358,9 @@ class OllamaService: ObservableObject {
         }
     }
 
-    /// Translate text using streaming for better UX (lower perceived latency)
-    /// `onToken` runs synchronously on the MainActor, in stream order, before
-    /// this function returns — callers can rely on having seen every token
-    /// once the await completes.
-    func translateStreaming(text: String, context: [TranslationEntry] = [], onToken: @escaping @MainActor (String) -> Void) async throws -> Int {
+    /// Publishes the full visible caption on the MainActor, in stream order.
+    /// A revised answer may replace text that has already been displayed.
+    func translateStreaming(text: String, context: [TranslationEntry] = [], onUpdate: @escaping @MainActor (String) -> Void) async throws -> Int {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return 0
         }
@@ -412,9 +406,9 @@ class OllamaService: ObservableObject {
                 throw OllamaError.invalidResponse
             }
 
-            // Process streaming response
+            var output = OllamaTranslationOutput()
             for try await line in asyncBytes.lines {
-                guard !Task.isCancelled else { break }
+                try Task.checkCancellation()
 
                 guard let data = line.data(using: .utf8),
                       let chunk = try? JSONDecoder().decode(OllamaChatResponse.self, from: data) else {
@@ -422,16 +416,23 @@ class OllamaService: ObservableObject {
                 }
 
                 if let content = chunk.message?.content, !content.isEmpty {
-                    // Clean and emit token
-                    let cleanContent = content.replacingOccurrences(of: "🔤", with: "")
-                    if !cleanContent.isEmpty {
-                        onToken(cleanContent)
+                    let previous = output.text
+                    output.append(content)
+                    if output.text != previous {
+                        onUpdate(output.text)
                     }
                 }
 
                 if chunk.done {
                     break
                 }
+            }
+
+            try Task.checkCancellation()
+            let previous = output.text
+            output.flushPartialMarker()
+            if output.text != previous {
+                onUpdate(output.text)
             }
 
             let latencyMs = Int(Date().timeIntervalSince(startTime) * 1000)
@@ -520,27 +521,6 @@ class OllamaService: ObservableObject {
     static func parseLoadedModels(from data: Data) throws -> [String] {
         let response = try JSONDecoder().decode(OllamaPSResponse.self, from: data)
         return response.models.compactMap { $0.name ?? $0.model }
-    }
-
-    /// Remove thinking/reasoning tags from model output
-    private func removeThinkingTags(from text: String) -> String {
-        var result = text
-
-        // Remove <think>...</think> tags
-        let thinkPattern = #"<think>.*?</think>"#
-        if let regex = try? NSRegularExpression(pattern: thinkPattern, options: [.dotMatchesLineSeparators]) {
-            let range = NSRange(result.startIndex..., in: result)
-            result = regex.stringByReplacingMatches(in: result, options: [], range: range, withTemplate: "")
-        }
-
-        // Remove [thinking]...[/thinking] tags
-        let bracketPattern = #"\[thinking\].*?\[/thinking\]"#
-        if let regex = try? NSRegularExpression(pattern: bracketPattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) {
-            let range = NSRange(result.startIndex..., in: result)
-            result = regex.stringByReplacingMatches(in: result, options: [], range: range, withTemplate: "")
-        }
-
-        return result.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func mapURLError(_ error: URLError) -> OllamaError {
