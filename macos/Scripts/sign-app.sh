@@ -52,10 +52,33 @@ if [ ! -f "$ENTITLEMENTS" ]; then
     exit 1
 fi
 
+# Secure timestamp is required for notarized release builds. Local development
+# on a network where Apple's timestamp server is unreachable can opt out with
+# LCT_SIGN_NO_TIMESTAMP=1; the resulting signature is NOT distributable.
+TIMESTAMP_FLAG="--timestamp"
+if [ "${LCT_SIGN_NO_TIMESTAMP:-0}" = "1" ]; then
+    TIMESTAMP_FLAG=""
+    echo "sign-app.sh: warning: LCT_SIGN_NO_TIMESTAMP=1 — signing without a secure timestamp (local dev only, not for distribution)" >&2
+fi
+
+# Sign nested code bundles (e.g. the MLX Metal shader bundle) before the
+# outer app seal; the outer signature does not re-sign nested code.
+for NESTED in "$APP/Contents/Resources/"*.bundle; do
+    [ -d "$NESTED" ] || continue
+    if ! codesign --force \
+        --sign "$LCT_SIGN_IDENTITY" \
+        --options runtime \
+        $TIMESTAMP_FLAG \
+        "$NESTED"; then
+        echo "sign-app.sh: error: codesign failed for nested bundle '$NESTED'" >&2
+        exit 1
+    fi
+done
+
 if ! codesign --force \
     --sign "$LCT_SIGN_IDENTITY" \
     --options runtime \
-    --timestamp \
+    $TIMESTAMP_FLAG \
     --entitlements "$ENTITLEMENTS" \
     "$APP"; then
     echo "sign-app.sh: error: codesign failed for $APP with identity '$LCT_SIGN_IDENTITY'" >&2
