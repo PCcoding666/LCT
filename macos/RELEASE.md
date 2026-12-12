@@ -5,6 +5,8 @@
 1. **本地开发**怎么签名，让屏幕录制、麦克风、语音识别的授权在重新构建后保持有效。
 2. **对外发布**怎么做：用 Developer ID 签名、公证、打成 DMG，让别人下载后能直接打开。
 
+Mac App Store 和 TestFlight 使用独立的 Xcode target 与发布流程，见 [Mac App Store 和 TestFlight 发布指南](../docs/MAC_APP_STORE_TESTFLIGHT.md)。
+
 ## 两种证书
 
 | 用途 | 证书 | 门槛 | 别人能直接打开吗 |

@@ -30,7 +30,7 @@ let package = Package(
                 .product(name: "AudioCommon", package: "speech-swift")
             ],
             path: "LCTMac",
-            exclude: ["LCTMac.entitlements", "Info.plist", "Resources"],
+            exclude: ["AppStore", "LCTMac.entitlements", "Info.plist", "Resources"],
             linkerSettings: [
                 .unsafeFlags([
                     "-Xlinker", "-sectcreate",

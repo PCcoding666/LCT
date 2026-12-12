@@ -186,19 +186,7 @@ class AudioCaptureService: NSObject, ObservableObject, @unchecked Sendable {
     /// Returns true when authorized.
     @discardableResult
     static func ensureMicrophonePermission() async -> Bool {
-        let micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-        appLog("[AudioCaptureService] Microphone authorization status: \(micStatus.rawValue)")
-        switch micStatus {
-        case .authorized:
-            return true
-        case .notDetermined:
-            let granted = await AVCaptureDevice.requestAccess(for: .audio)
-            appLog("[AudioCaptureService] Microphone permission request result: \(granted)")
-            return granted
-        default:
-            appLog("[AudioCaptureService] ❌ Microphone permission denied/restricted")
-            return false
-        }
+        await MicrophoneCapture.ensurePermission()
     }
 
     /// Open System Settings to Screen Recording permissions
@@ -604,36 +592,12 @@ class AudioCaptureService: NSObject, ObservableObject, @unchecked Sendable {
             }
         }
 
-        let inputFormat = inputNode.outputFormat(forBus: 0)
-        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
-            throw AudioCaptureError.captureSetupFailed("No usable microphone input device")
-        }
-        appLog("Microphone native format: \(inputFormat.sampleRate)Hz, \(inputFormat.channelCount) channels, device: \(effectiveDevice?.name ?? "system default")")
-
-        guard let converter = MicrophoneFormatConverter(
-            inputFormat: inputFormat,
-            targetSampleRate: config.sampleRate,
-            targetChannels: config.channelCount
-        ) else {
-            throw AudioCaptureError.captureSetupFailed("Could not create microphone format converter")
-        }
-
-        // Tap the input node directly in its native format (same structure as
-        // Apple's SpokenWord sample): no mixer and no output-volume node in the
-        // data path, so the tap can't be muted by the graph and nothing is fed
-        // back to the speakers.
-        inputNode.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buffer, _ in
-            guard let converted = converter.convert(buffer) else { return }
-            self?.processAudioBufferBackground(converted, source: .microphone)
-        }
-
-        // Start audio engine
         do {
-            audioEngine.prepare()
-            try audioEngine.start()
+            try MicrophoneCapture.start(engine: audioEngine, sampleRate: config.sampleRate, channelCount: config.channelCount) { [weak self] buffer in
+                self?.processAudioBufferBackground(buffer, source: .microphone)
+            }
         } catch {
-            inputNode.removeTap(onBus: 0)
-            throw AudioCaptureError.captureSetupFailed("Could not start audio engine: \(error.localizedDescription)")
+            throw AudioCaptureError.captureSetupFailed(error.localizedDescription)
         }
 
         self.audioEngine = audioEngine
@@ -691,8 +655,7 @@ class AudioCaptureService: NSObject, ObservableObject, @unchecked Sendable {
     /// Stop the mic engine and remove its tap. Idempotent.
     private func teardownMicrophoneEngine() {
         guard let audioEngine else { return }
-        audioEngine.inputNode.removeTap(onBus: 0)
-        audioEngine.stop()
+        MicrophoneCapture.stop(engine: audioEngine)
         self.audioEngine = nil
         self.activeMicrophoneDevice = nil
         Task { @MainActor in
