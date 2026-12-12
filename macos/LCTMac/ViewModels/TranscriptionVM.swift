@@ -98,7 +98,7 @@ class TranscriptionViewModel: ObservableObject {
     /// Whether the selected engine runs independent per-lane recognition, so
     /// the microphone lane may use its own language (drives the Microphone
     /// section of the language menu; the legacy engine runs a single lane).
-    var supportsPerLaneLanguages: Bool { speechEngineKind == .speechTranscriber }
+    var supportsPerLaneLanguages: Bool { speechEngineKind == .speechTranscriber || speechEngineKind == .qwen3ASR }
 
     /// Re-probe which source languages the engine can recognize on-device.
     /// Locale checks only — no recognition, download, or permission prompt.
@@ -119,9 +119,16 @@ class TranscriptionViewModel: ObservableObject {
     private let translationQueue: TranslationQueue
     private let speakerManager: SpeakerManager
     /// The selected speech recognition engine (SpeechAnalyzer on macOS 26+,
-    /// legacy SFSpeechRecognizer below). Only touched through the protocol.
-    private let speechEngine: any SpeechRecognitionEngine
-    private let speechEngineKind: SpeechEngineKind
+    /// legacy SFSpeechRecognizer below, or the opt-in Qwen3-ASR engine).
+    /// Only touched through the protocol. Re-resolved at start() so an engine
+    /// preference change applies on the next capture session.
+    private var speechEngine: any SpeechRecognitionEngine
+    private var speechEngineKind: SpeechEngineKind
+    /// Tests inject an engine; re-resolution must never replace it.
+    private let hasInjectedSpeechEngine: Bool
+    /// Dedicated sink for the engine's error publisher so rebinding after an
+    /// engine swap replaces the subscription instead of stacking another.
+    private var speechEngineErrorCancellable: AnyCancellable?
     private let caption: Caption
     /// One segmenter per capture lane — each lane's transcript evolves
     /// independently and must not be fed into a shared segmenter.
@@ -213,10 +220,14 @@ class TranscriptionViewModel: ObservableObject {
         self.translationQueue = TranslationQueue(ollamaService: self.ollamaService)
         self.speakerManager = SpeakerManager()
         if let speechEngine {
+            self.hasInjectedSpeechEngine = true
             self.speechEngineKind = speechEngine.kind
             self.speechEngine = speechEngine
         } else {
-            let engineKind = SpeechEngineSelection.engineKind(
+            self.hasInjectedSpeechEngine = false
+            let engineKind = SpeechEngineSelection.resolveKind(
+                preference: loadedSettings.speechEnginePreference,
+                qwen3Available: hardwareProfile.isAppleSilicon && QwenModelStore.default.isDownloaded,
                 transcriberEngineAvailable: SpeechEngineAvailability.isTranscriberEngineAvailable
             )
             self.speechEngineKind = engineKind
@@ -308,24 +319,7 @@ class TranscriptionViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
-        speechEngine.lastErrorPublisher
-            .receive(on: DispatchQueue.main)
-            .compactMap { $0 }
-            .sink { [weak self] error in
-                self?.notice = .error(error, actions: [.retryCapture])
-            }
-            .store(in: &cancellables)
-
-        // Handle speech recognition results
-        speechEngine.onTranscription = { [weak self] result in
-            self?.handleTranscriptionResult(result)
-        }
-
-        // The SpeechAnalyzer engine downloads on-device speech models on first
-        // use; keep a non-auto-dismissing info notice up while that runs.
-        speechEngine.onModelDownloadStatus = { [weak self] language in
-            self?.handleModelDownloadStatus(language)
-        }
+        bindSpeechEngine()
 
         // Handle translation results
         translationQueue.onTranslationComplete = { [weak self] result in
@@ -388,6 +382,53 @@ class TranscriptionViewModel: ObservableObject {
                 guard let self, self.captureState == .idle, NSApp?.isActive == true else { return }
                 Task { await self.refreshModelState() }
             }
+    }
+
+    /// (Re)wire the current engine's callbacks. Called at init and after an
+    /// engine swap; the error sink lives in its own cancellable so rebinding
+    /// replaces the subscription instead of stacking another.
+    private func bindSpeechEngine() {
+        speechEngineErrorCancellable = speechEngine.lastErrorPublisher
+            .receive(on: DispatchQueue.main)
+            .compactMap { $0 }
+            .sink { [weak self] error in
+                self?.notice = .error(error, actions: [.retryCapture])
+            }
+
+        // Handle speech recognition results
+        speechEngine.onTranscription = { [weak self] result in
+            self?.handleTranscriptionResult(result)
+        }
+
+        // The SpeechAnalyzer engine downloads on-device speech models on first
+        // use; keep a non-auto-dismissing info notice up while that runs.
+        speechEngine.onModelDownloadStatus = { [weak self] language in
+            self?.handleModelDownloadStatus(language)
+        }
+    }
+
+    /// Re-resolve the engine from the saved preference at capture start, so
+    /// switching engines in Settings applies on the next session without an
+    /// app relaunch. An unavailable Qwen3 opt-in falls back to the Apple
+    /// engines with a one-shot notice — capture never dead-ends.
+    private func resolveSpeechEngine() async {
+        guard !hasInjectedSpeechEngine else { return }
+        let qwen3Available = hardwareProfile.isAppleSilicon && QwenModelStore.default.isDownloaded
+        let kind = SpeechEngineSelection.resolveKind(
+            preference: settings.speechEnginePreference,
+            qwen3Available: qwen3Available,
+            transcriberEngineAvailable: SpeechEngineAvailability.isTranscriberEngineAvailable
+        )
+        if settings.speechEnginePreference == .qwen3, kind != .qwen3ASR {
+            notice = .warning("Qwen3-ASR is unavailable (needs Apple Silicon and a downloaded model) — using the Apple engine.")
+        }
+        guard kind != speechEngineKind else { return }
+        appLog("[TranscriptionVM] Speech engine switch: \(speechEngineKind.rawValue) → \(kind.rawValue)")
+        await speechEngine.stop()
+        speechEngine = SpeechEngineFactory.makeEngine(kind: kind, language: settings.sourceLanguage)
+        speechEngineKind = kind
+        bindSpeechEngine()
+        await refreshLanguageAvailability()
     }
 
     // MARK: - Actions
@@ -521,6 +562,10 @@ class TranscriptionViewModel: ObservableObject {
                 return
             }
 
+            // Apply an engine preference change before resolving lanes: the
+            // kind decides whether dual-lane capture degrades.
+            await resolveSpeechEngine()
+
             // The legacy engine runs only one on-device recognition task per
             // process, so a dual-lane request degrades to system audio only.
             let (engineSources, droppedMicrophoneLane) = SpeechEngineSelection.effectiveSources(
@@ -631,7 +676,27 @@ class TranscriptionViewModel: ObservableObject {
             // source, each recognizing its own configured language.
             appLog("[TranscriptionVM] Starting speech recognition...")
             let laneLanguages = Dictionary(uniqueKeysWithValues: activeSources.map { ($0, settings.language(for: $0)) })
-            try await speechEngine.start(sources: activeSources, languages: laneLanguages)
+            // Cold-loading the Qwen3-ASR weights plus Metal warmup takes
+            // seconds; keep a sticky info notice up until start returns.
+            let qwenLoadingNotice: AppNotice? = speechEngineKind == .qwen3ASR ? AppNotice(
+                severity: .info,
+                message: "Loading Qwen3-ASR… the first run can take up to a minute.",
+                autoDismiss: false
+            ) : nil
+            if let qwenLoadingNotice {
+                notice = qwenLoadingNotice
+            }
+            do {
+                try await speechEngine.start(sources: activeSources, languages: laneLanguages)
+            } catch {
+                if let qwenLoadingNotice, notice?.id == qwenLoadingNotice.id {
+                    notice = nil
+                }
+                throw error
+            }
+            if let qwenLoadingNotice, notice?.id == qwenLoadingNotice.id {
+                notice = nil
+            }
             recognitionLanes = activeSources
             appLog("[TranscriptionVM] ✅ Speech recognition started")
 
@@ -729,6 +794,13 @@ class TranscriptionViewModel: ObservableObject {
                 )
             case .audioSessionFailed:
                 notice = .error("Failed to configure audio session.", actions: [.retryCapture])
+            }
+        } catch let error as Qwen3ASRError {
+            switch error {
+            case .modelNotDownloaded, .appleSiliconRequired:
+                notice = .error(error.localizedDescription, actions: [.openAppSettings])
+            case .loadFailed, .loadTimeout:
+                notice = .error(error.localizedDescription, actions: [.retryCapture])
             }
         } catch let error as AudioCaptureError {
             switch error {
@@ -1367,6 +1439,7 @@ class TranscriptionViewModel: ObservableObject {
                 || oldSettings.captureMicrophone != newSettings.captureMicrophone
                 || oldSettings.microphoneDeviceUID != newSettings.microphoneDeviceUID
                 || oldSettings.ollamaModel != newSettings.ollamaModel
+                || oldSettings.speechEnginePreference != newSettings.speechEnginePreference
             if needsRestart {
                 notice = .warning("Some settings need a restart — click Stop then Start to apply.")
             }

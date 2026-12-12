@@ -14,12 +14,17 @@ let package = Package(
     dependencies: [
         // SQLite for data persistence
         .package(url: "https://github.com/stephencelis/SQLite.swift.git", from: "0.15.0"),
+        // On-device Qwen3-ASR speech recognition (MLX, Apple Silicon)
+        .package(url: "https://github.com/soniqo/speech-swift.git", exact: "0.0.30"),
     ],
     targets: [
         .executableTarget(
             name: "LCTMac",
             dependencies: [
-                .product(name: "SQLite", package: "SQLite.swift")
+                .product(name: "SQLite", package: "SQLite.swift"),
+                .product(name: "Qwen3ASR", package: "speech-swift"),
+                .product(name: "SpeechVAD", package: "speech-swift"),
+                .product(name: "AudioCommon", package: "speech-swift")
             ],
             path: "LCTMac",
             exclude: ["LCTMac.entitlements", "Info.plist", "Resources"],

@@ -13,6 +13,9 @@ APP=LCTMac.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_PATH/LCTMac" "$APP/Contents/MacOS/LCTMac"
+# MLX (Qwen3-ASR engine) loads its Metal shader library from this SwiftPM
+# resource bundle at runtime; without it the engine cannot start.
+cp -R "$BIN_PATH/mlx-swift_Cmlx.bundle" "$APP/Contents/Resources/mlx-swift_Cmlx.bundle"
 cp LCTMac/Info.plist "$APP/Contents/Info.plist"
 cp LCTMac/Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
