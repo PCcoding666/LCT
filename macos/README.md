@@ -33,7 +33,7 @@ LiveCaptions Translator (LCT) 是一款 macOS 原生实时字幕与 AI 翻译工
 
 ## 🚀 开发者构建指南
 
-本项目需要 **Xcode 16 / Swift 6.0** 环境。日常开发用一条命令完成构建、签名和运行：
+本项目需要 **Xcode 16 / Swift 6.0** 环境。Qwen3-ASR 引擎依赖 MLX 的 Metal shader，首次构建前需安装 Metal Toolchain：`xcodebuild -downloadComponent MetalToolchain`（SwiftPM 会自动编译 metallib 并打进 `mlx-swift_Cmlx.bundle`，打包脚本将其拷入 app）。日常开发用一条命令完成构建、签名和运行：
 
 ```bash
 # 进入项目目录

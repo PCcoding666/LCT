@@ -6,7 +6,7 @@ import AppKit
 
 /// Command-line diagnostic mode for speech recognition:
 ///
-///   LCTMac --speech-selftest <audio-file> [--selftest-locale en-US] [--selftest-engine auto|sf|analyzer] [--selftest-output <path>]
+///   LCTMac --speech-selftest <audio-file> [--selftest-locale en-US] [--selftest-engine auto|sf|analyzer|qwen3] [--selftest-output <path>]
 ///
 /// Feeds an audio file through the exact same recognition lane used in
 /// production (16kHz mono Float32, 20ms chunks, real-time pacing, 2s of
@@ -51,7 +51,7 @@ struct SpeechSelfTestOptions: Equatable {
 ///
 ///   LCTMac --speech-selftest-dual --selftest-a <file> --selftest-b <file>
 ///          --selftest-locale <A locale> [--selftest-locale-b <B locale>]
-///          [--selftest-engine auto|sf|analyzer] --selftest-output <json>
+///          [--selftest-engine auto|sf|analyzer|qwen3] --selftest-output <json>
 ///
 /// Lane A is fed as .system, lane B as .microphone, from the same loop at
 /// real-time pace; B starts 1.5s after A so the two lanes interleave. Both
@@ -95,25 +95,29 @@ enum SelfTestEngineFlag {
     static let auto = "auto"
     static let sf = "sf"
     static let analyzer = "analyzer"
+    static let qwen3 = "qwen3"
 }
 
 enum SelfTestEngineError: Error, Equatable, LocalizedError {
     case unknownEngine(String)
     case analyzerUnavailable
+    case qwen3Unavailable
 
     var errorDescription: String? {
         switch self {
         case .unknownEngine(let flag):
-            return "Unknown --selftest-engine '\(flag)'. Use one of: auto, sf, analyzer"
+            return "Unknown --selftest-engine '\(flag)'. Use one of: auto, sf, analyzer, qwen3"
         case .analyzerUnavailable:
             return "The 'analyzer' engine needs macOS 26 or later; SpeechAnalyzer is not available on this system"
+        case .qwen3Unavailable:
+            return "The 'qwen3' engine needs Apple Silicon and a downloaded Qwen3-ASR model (Settings → Speech Recognition)"
         }
     }
 }
 
 /// Resolution of the --selftest-engine flag, pure so it can be unit-tested.
 enum SelfTestEngineSelection {
-    static func resolve(flag: String, transcriberAvailable: Bool) throws -> SpeechEngineKind {
+    static func resolve(flag: String, transcriberAvailable: Bool, qwen3Available: Bool = false) throws -> SpeechEngineKind {
         switch flag {
         case SelfTestEngineFlag.auto:
             return SpeechEngineSelection.engineKind(transcriberEngineAvailable: transcriberAvailable)
@@ -122,6 +126,9 @@ enum SelfTestEngineSelection {
         case SelfTestEngineFlag.analyzer:
             guard transcriberAvailable else { throw SelfTestEngineError.analyzerUnavailable }
             return .speechTranscriber
+        case SelfTestEngineFlag.qwen3:
+            guard qwen3Available else { throw SelfTestEngineError.qwen3Unavailable }
+            return .qwen3ASR
         default:
             throw SelfTestEngineError.unknownEngine(flag)
         }
@@ -414,16 +421,21 @@ final class SpeechSelfTestRunner {
     }
 
     private func execute(options: SpeechSelfTestOptions, report: inout SpeechSelfTestReport) async throws {
-        // Fail fast without ever triggering a permission prompt.
-        let status = SFSpeechRecognizer.authorizationStatus()
-        guard status == .authorized else {
-            throw SpeechSelfTestError.notAuthorized("\(status.rawValue)")
-        }
         let kind = try SelfTestEngineSelection.resolve(
             flag: options.engine,
-            transcriberAvailable: SpeechEngineAvailability.isTranscriberEngineAvailable
+            transcriberAvailable: SpeechEngineAvailability.isTranscriberEngineAvailable,
+            qwen3Available: HardwareProfile.current().isAppleSilicon && QwenModelStore.default.isDownloaded
         )
         report.engine = kind.rawValue
+        // The Apple engines need Speech recognition permission; the Qwen3 MLX
+        // engine does not use SFSpeechRecognizer at all. Fail fast without
+        // ever triggering a permission prompt.
+        if kind != .qwen3ASR {
+            let status = SFSpeechRecognizer.authorizationStatus()
+            guard status == .authorized else {
+                throw SpeechSelfTestError.notAuthorized("\(status.rawValue)")
+            }
+        }
         guard let language = SourceLanguage(rawValue: options.localeIdentifier) else {
             throw SpeechSelfTestError.unsupportedLocale(options.localeIdentifier)
         }
@@ -514,16 +526,20 @@ final class SpeechDualSelfTestRunner {
     }
 
     private func execute(options: SpeechDualSelfTestOptions, report: inout SpeechDualSelfTestReport) async throws {
-        // Fail fast without ever triggering a permission prompt.
-        let status = SFSpeechRecognizer.authorizationStatus()
-        guard status == .authorized else {
-            throw SpeechSelfTestError.notAuthorized("\(status.rawValue)")
-        }
         let kind = try SelfTestEngineSelection.resolve(
             flag: options.engine,
-            transcriberAvailable: SpeechEngineAvailability.isTranscriberEngineAvailable
+            transcriberAvailable: SpeechEngineAvailability.isTranscriberEngineAvailable,
+            qwen3Available: HardwareProfile.current().isAppleSilicon && QwenModelStore.default.isDownloaded
         )
         report.engine = kind.rawValue
+        // The Qwen3 MLX engine does not use SFSpeechRecognizer; only the Apple
+        // engines need Speech recognition permission.
+        if kind != .qwen3ASR {
+            let status = SFSpeechRecognizer.authorizationStatus()
+            guard status == .authorized else {
+                throw SpeechSelfTestError.notAuthorized("\(status.rawValue)")
+            }
+        }
         guard let languageA = SourceLanguage(rawValue: options.localeIdentifierA) else {
             throw SpeechSelfTestError.unsupportedLocale(options.localeIdentifierA)
         }

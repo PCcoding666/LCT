@@ -396,6 +396,52 @@ final class ModelsTests: XCTestCase {
         XCTAssertEqual(settings, decoded)
     }
 
+    func testSpeechEnginePreference_LegacyJSONMissingKey_DecodesAsApple() throws {
+        // Settings JSON saved by a version predating the Qwen engine must
+        // still decode, keeping the Apple engines selected.
+        let data = try JSONEncoder().encode(AppSettings())
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object.removeValue(forKey: "speechEnginePreference")
+        let legacyData = try JSONSerialization.data(withJSONObject: object)
+
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: legacyData)
+
+        XCTAssertEqual(decoded.speechEnginePreference, .apple)
+    }
+
+    func testSpeechEnginePreference_RoundTrip_Persists() throws {
+        var settings = AppSettings()
+        settings.speechEnginePreference = .qwen3
+
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
+
+        XCTAssertEqual(decoded.speechEnginePreference, .qwen3)
+        XCTAssertEqual(settings, decoded)
+    }
+
+    func testUseHuggingFaceMirror_LegacyJSONMissingKey_DecodesAsFalse() throws {
+        let data = try JSONEncoder().encode(AppSettings())
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object.removeValue(forKey: "useHuggingFaceMirror")
+        let legacyData = try JSONSerialization.data(withJSONObject: object)
+
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: legacyData)
+
+        XCTAssertFalse(decoded.useHuggingFaceMirror)
+    }
+
+    func testUseHuggingFaceMirror_RoundTrip_Persists() throws {
+        var settings = AppSettings()
+        settings.useHuggingFaceMirror = true
+
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
+
+        XCTAssertTrue(decoded.useHuggingFaceMirror)
+        XCTAssertEqual(settings, decoded)
+    }
+
     func testLanguageForSource_MicrophoneUnset_FollowsSystem() {
         var settings = AppSettings()
         settings.sourceLanguage = .chinese

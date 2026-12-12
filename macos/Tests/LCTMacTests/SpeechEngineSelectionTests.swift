@@ -84,4 +84,63 @@ final class SpeechEngineSelectionTests: XCTestCase {
             XCTAssertEqual(error as? SelfTestEngineError, .unknownEngine("whisper"))
         }
     }
+
+    // MARK: - Engine preference resolution
+
+    func testResolveKind_ApplePreference_IgnoresQwenAvailability() {
+        XCTAssertEqual(SpeechEngineSelection.resolveKind(
+            preference: .apple, qwen3Available: true, transcriberEngineAvailable: true
+        ), .speechTranscriber)
+        XCTAssertEqual(SpeechEngineSelection.resolveKind(
+            preference: .apple, qwen3Available: true, transcriberEngineAvailable: false
+        ), .sfSpeechRecognizer)
+    }
+
+    func testResolveKind_QwenPreferenceWhenAvailable_SelectsQwen() {
+        XCTAssertEqual(SpeechEngineSelection.resolveKind(
+            preference: .qwen3, qwen3Available: true, transcriberEngineAvailable: true
+        ), .qwen3ASR)
+        XCTAssertEqual(SpeechEngineSelection.resolveKind(
+            preference: .qwen3, qwen3Available: true, transcriberEngineAvailable: false
+        ), .qwen3ASR)
+    }
+
+    func testResolveKind_QwenPreferenceWhenUnavailable_FallsBackToApple() {
+        XCTAssertEqual(SpeechEngineSelection.resolveKind(
+            preference: .qwen3, qwen3Available: false, transcriberEngineAvailable: true
+        ), .speechTranscriber,
+           "an unavailable opt-in must fall back, not dead-end capture")
+        XCTAssertEqual(SpeechEngineSelection.resolveKind(
+            preference: .qwen3, qwen3Available: false, transcriberEngineAvailable: false
+        ), .sfSpeechRecognizer)
+    }
+
+    // MARK: - Effective sources (Qwen keeps both lanes)
+
+    func testEffectiveSources_QwenEngineDualRequest_Unchanged() {
+        let (sources, dropped) = SpeechEngineSelection.effectiveSources(
+            [.system, .microphone], for: .qwen3ASR
+        )
+        XCTAssertEqual(sources, [.system, .microphone],
+                       "the Qwen engine runs per-lane VAD over one shared model — nothing is dropped")
+        XCTAssertFalse(dropped)
+    }
+
+    // MARK: - --selftest-engine qwen3
+
+    func testSelfTestEngineResolve_QwenFlagWhenAvailable_SelectsQwen() throws {
+        XCTAssertEqual(try SelfTestEngineSelection.resolve(
+            flag: SelfTestEngineFlag.qwen3, transcriberAvailable: false, qwen3Available: true
+        ), .qwen3ASR)
+    }
+
+    func testSelfTestEngineResolve_QwenFlagWhenUnavailable_Throws() {
+        XCTAssertThrowsError(
+            try SelfTestEngineSelection.resolve(
+                flag: SelfTestEngineFlag.qwen3, transcriberAvailable: true, qwen3Available: false
+            )
+        ) { error in
+            XCTAssertEqual(error as? SelfTestEngineError, .qwen3Unavailable)
+        }
+    }
 }

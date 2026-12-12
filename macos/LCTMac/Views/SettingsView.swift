@@ -18,6 +18,8 @@ struct SettingsView: View {
     @State private var diagnosticsMessage: String?
     @State private var inputDevices: [AudioInputDevice] = []
     @StateObject private var modelManager = OllamaModelManager()
+    @StateObject private var qwenManager = QwenASRModelManager()
+    @State private var qwenDownloadError: String?
 
     private let hardware = HardwareProfile.current()
     private var recommendation: ModelRecommendation {
@@ -84,6 +86,7 @@ struct SettingsView: View {
         }
         .task {
             refreshInputDevices()
+            qwenManager.refresh()
             await refreshInstalledModels()
         }
     }
@@ -104,6 +107,36 @@ struct SettingsView: View {
                 }
             }
             .help("Which input device LCT listens to for microphone capture")
+        }
+
+        Section("Speech Recognition") {
+            Picker("Engine", selection: $localSettings.speechEnginePreference) {
+                ForEach(SpeechEnginePreference.allCases) { preference in
+                    Text(preference.displayName).tag(preference)
+                }
+            }
+            .help("Apple uses the built-in on-device speech recognition. Qwen3-ASR is a downloadable open-source model that runs fully on-device (Apple Silicon only).")
+
+            if localSettings.speechEnginePreference == .qwen3 {
+                if !hardware.isAppleSilicon {
+                    HStack {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
+                        Text("Qwen3-ASR needs Apple Silicon — this Mac cannot run it. The Apple engine will be used instead.")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                } else {
+                    Text("Qwen3-ASR-1.7B (8-bit): \(ByteFormatting.string(QwenModelStore.asrDownloadBytes)) download · 16 GB RAM recommended. Applies on the next Start.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Toggle("Download from China mirror (hf-mirror.com)", isOn: $localSettings.useHuggingFaceMirror)
+                        .help("Fetch the model from the hf-mirror.com China mirror instead of huggingface.co. Useful when the official Hub is slow or unreachable.")
+
+                    qwenDownloadRow
+                }
+            }
         }
 
         Section("Language") {
@@ -479,6 +512,79 @@ struct SettingsView: View {
 
     private var systemDefaultInputName: String {
         inputDevices.first(where: { $0.isSystemDefault })?.name ?? "unavailable"
+    }
+
+    /// Download/delete control for the Qwen3-ASR engine assets, mirroring
+    /// modelDownloadRow's progress/cancel pattern.
+    @ViewBuilder
+    private var qwenDownloadRow: some View {
+        if qwenManager.isDownloading {
+            VStack(alignment: .leading, spacing: 6) {
+                ProgressView(value: qwenManager.progress)
+                HStack {
+                    Text("\(Int(qwenManager.progress * 100))% · \(qwenManager.status)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                    Spacer()
+                    Button("Cancel") {
+                        qwenManager.cancelDownload()
+                    }
+                    .controlSize(.small)
+                }
+            }
+        } else if qwenManager.isDownloaded {
+            HStack {
+                Text("Model downloaded.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Delete") {
+                    do {
+                        try qwenManager.deleteModel()
+                        qwenDownloadError = nil
+                    } catch {
+                        qwenDownloadError = error.localizedDescription
+                    }
+                }
+                .controlSize(.small)
+            }
+        } else {
+            HStack {
+                Text("Model not downloaded.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Download") {
+                    startQwenDownload()
+                }
+                .controlSize(.small)
+            }
+        }
+
+        if let error = qwenDownloadError ?? qwenManager.lastError {
+            HStack {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func startQwenDownload() {
+        qwenDownloadError = nil
+        let useMirror = localSettings.useHuggingFaceMirror
+        Task {
+            do {
+                try await qwenManager.download(useMirror: useMirror)
+            } catch is CancellationError {
+                // The manager already reset its state; nothing to surface.
+            } catch {
+                qwenDownloadError = error.localizedDescription
+            }
+        }
     }
 
     private func refreshInputDevices() {

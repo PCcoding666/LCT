@@ -11,6 +11,9 @@ enum SpeechEngineKind: String, Equatable {
     /// SpeechAnalyzer + SpeechTranscriber (macOS 26+). One analyzer per lane;
     /// lanes recognize truly concurrently and may use different languages.
     case speechTranscriber = "analyzer"
+    /// Downloadable Qwen3-ASR-1.7B MLX engine (Apple Silicon). One shared
+    /// model, per-lane VAD streams; lanes may use different languages.
+    case qwen3ASR = "qwen3"
 }
 
 /// Whether on-device recognition can use a language right now, only after a
@@ -113,6 +116,21 @@ enum SpeechEngineSelection {
         transcriberEngineAvailable ? .speechTranscriber : .sfSpeechRecognizer
     }
 
+    /// Resolve the user's engine preference against what this device can
+    /// actually run. Qwen3 requires the preference, Apple Silicon, and a
+    /// completed model download; anything missing falls back to the Apple
+    /// engines so capture never dead-ends on an unavailable opt-in.
+    static func resolveKind(
+        preference: SpeechEnginePreference,
+        qwen3Available: Bool,
+        transcriberEngineAvailable: Bool
+    ) -> SpeechEngineKind {
+        if preference == .qwen3, qwen3Available {
+            return .qwen3ASR
+        }
+        return engineKind(transcriberEngineAvailable: transcriberEngineAvailable)
+    }
+
     /// Restrict requested capture lanes to what the engine can actually run.
     /// The legacy engine runs a single on-device task at a time, so a dual
     /// request degrades to the system-audio lane only (system audio is the
@@ -159,6 +177,8 @@ enum SpeechEngineFactory {
             return SpeechAnalyzerService(language: language)
         case .sfSpeechRecognizer:
             return SpeechAnalyzerService(language: language)
+        case .qwen3ASR:
+            return Qwen3ASREngine(language: language)
         }
     }
 }

@@ -111,6 +111,24 @@ enum TargetLanguage: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// Preferred on-device speech recognition engine. `.apple` keeps the system
+/// engines (SpeechAnalyzer on macOS 26+, SFSpeechRecognizer on older systems);
+/// `.qwen3` opts into the downloadable Qwen3-ASR-1.7B MLX engine (Apple
+/// Silicon only).
+enum SpeechEnginePreference: String, Codable, CaseIterable, Identifiable {
+    case apple
+    case qwen3
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .apple: return "Apple (Default)"
+        case .qwen3: return "Qwen3-ASR 1.7B"
+        }
+    }
+}
+
 /// Translation model type
 enum TranslationModelType: String, Codable, CaseIterable, Identifiable {
     case standard = "standard"          // Standard chat models
@@ -198,6 +216,12 @@ struct AppSettings: Codable, Equatable {
     /// system-audio lane (`sourceLanguage`); a missing key (older installs)
     /// decodes as nil.
     var microphoneSourceLanguage: SourceLanguage? = nil
+    /// Preferred speech recognition engine; a missing key (older installs)
+    /// decodes as `.apple`, preserving the pre-Qwen behavior.
+    var speechEnginePreference: SpeechEnginePreference = .apple
+    /// Download the Qwen3-ASR model from the hf-mirror.com China mirror instead
+    /// of huggingface.co. A missing key (older installs) decodes as disabled.
+    var useHuggingFaceMirror: Bool = false
 
     /// The effective recognition language of a capture lane.
     func language(for source: AudioSource) -> SourceLanguage {
@@ -375,6 +399,8 @@ extension AppSettings {
         microphoneDeviceUID = try container.decodeIfPresent(String.self, forKey: .microphoneDeviceUID)
         sourceLanguage = try container.decodeIfPresent(SourceLanguage.self, forKey: .sourceLanguage) ?? .english
         microphoneSourceLanguage = try container.decodeIfPresent(SourceLanguage.self, forKey: .microphoneSourceLanguage)
+        speechEnginePreference = try container.decodeIfPresent(SpeechEnginePreference.self, forKey: .speechEnginePreference) ?? .apple
+        useHuggingFaceMirror = try container.decodeIfPresent(Bool.self, forKey: .useHuggingFaceMirror) ?? false
         ollamaHost = try container.decodeIfPresent(String.self, forKey: .ollamaHost) ?? "localhost"
         ollamaPort = try container.decodeIfPresent(Int.self, forKey: .ollamaPort) ?? 11434
         remoteOllamaOptIn = try container.decodeIfPresent(Bool.self, forKey: .remoteOllamaOptIn) ?? false
