@@ -90,6 +90,29 @@ final class SystemAudioBackendTests: XCTestCase {
         await service.stopCapture()
     }
 
+    func testStartCapture_TapOnlyConfiguration_ReportsFailureWithoutRequestingScreenAccess() async {
+        let tap = FakeSystemAudioTap()
+        tap.errorToThrow = Self.tapError
+        let service = AudioCaptureService(
+            config: AudioCaptureConfig(allowsScreenCaptureFallback: false),
+            makeSystemAudioTap: { tap },
+            screenPermissionChecker: {
+                XCTFail("Unexpected screen permission request")
+                return false
+            },
+            screenCaptureStreamStarter: { XCTFail("Unexpected screen stream") }
+        )
+
+        do {
+            try await service.startCapture()
+            XCTFail("Expected tap setup to fail")
+        } catch {
+            XCTAssertEqual(error as? SystemAudioTapError, Self.tapError)
+        }
+        XCTAssertEqual(service.systemAudioBackend, .none)
+        XCTAssertEqual(tap.stopCallCount, 1)
+    }
+
     func testStartCapture_TapFailsWithScreenPermission_FallsBackToScreenCaptureKit() async throws {
         let tap = FakeSystemAudioTap()
         tap.errorToThrow = Self.tapError
