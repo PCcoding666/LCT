@@ -9,14 +9,7 @@ cd macos
 ./Scripts/run_tests.sh
 ```
 
-This runs debug, release, warnings-as-errors, and XCTest. Tests must use fake
-speech/capture and isolated settings stores; no unit test may request TCC,
-record a microphone, start an external model server, or download large weights.
-
-Key behavior: source captions without a translation engine; source-only export;
-pause/resume preserving the session; system-only mode without a microphone;
-translation failure/download cancellation preserving captions; generation
-cancellation and stale-token isolation; verified/atomic model installation.
+[Product benchmark](../benchmark/product/README.md) compares signed instrumented builds using the same public recording. The separate system-audio run uses the real capture device. A file replay cannot validate first-run consent or the user interface.
 
 ## Clean-install GUI and audio matrix
 

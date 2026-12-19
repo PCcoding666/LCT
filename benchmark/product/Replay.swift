@@ -139,11 +139,13 @@ enum ProductReplay {
         sample.beforeStop = vm.segments.map { $0.state.rawValue }
         await vm.stop()
         sample.afterStop = vm.segments.map { $0.state.rawValue }
-        sample.source = vm.segments.map(\.sourceText).joined(separator: " ")
-        sample.translated = vm.segments.map(\.translatedText).joined(separator: " ")
-        sample.complete = !vm.segments.isEmpty && vm.segments.allSatisfy {
-            $0.state == .translated && $0.translatedText.range(of: "[一-鿿]", options: .regularExpression) != nil
-        }
+        // The display retains only five cards. Score the same complete record
+        // that export uses, including any translations completed off screen.
+        let entries = vm.sessionTranscript.entries
+        sample.source = entries.map(\.sourceText).joined(separator: " ")
+        sample.translated = entries.map(\.translatedText).joined(separator: " ")
+        sample.complete = !entries.isEmpty && vm.segments.allSatisfy { $0.state == .translated }
+            && entries.allSatisfy { $0.translatedText.range(of: "[一-鿿]", options: .regularExpression) != nil }
         if !sample.complete { sample.failure = sample.source.isEmpty ? "speech" : "translation" }
     }
 }

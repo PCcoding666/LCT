@@ -9,6 +9,16 @@ The default branch (`master`) is maintained for **macOS**. The Windows app is
 [archived](docs/WINDOWS_ARCHIVE.md), including its latest unmerged development
 work. Its source and earlier releases remain available.
 
+## Product benchmark
+
+[Compare two macOS builds on the same video](benchmark/product/README.md) · [Agent instruction study](benchmark/agent/README.md)
+
+The benchmark measures bilingual completion with IP blocked, word errors, Chinese terms retained, and the wait for first text. It also runs a separate Qwen3-ASR control.
+
+```bash
+python3 benchmark/product/run.py --baseline 22bb57e --ref HEAD --out /tmp/lct-pair.json
+```
+
 ## Requirements
 
 - macOS 15 or later; macOS 26 is recommended for concurrent system-audio and
@@ -17,7 +27,8 @@ work. Its source and earlier releases remain available.
   speech engine; older toolchains use `SFSpeechRecognizer`.
 - Original captions need no translation model or separate service. Optional
   translation uses the bundled llama.cpp engine and a 1.12 GB Qwen model
-  downloaded inside LCT.
+  downloaded inside LCT. Apple silicon users can also select Qwen3-ASR 1.7B
+  in Speech Recognition and download the speech assets separately.
 - Microphone, speech recognition, and system-audio permissions as needed for
   the selected audio sources.
 
@@ -46,7 +57,9 @@ macos/LCTMac/              App, views, view models, services, and models
 macos/Tests/LCTMacTests/   XCTest suite
 macos/Scripts/             Development, packaging, and release tools
 docs/                     User documentation and Windows archive reference
-benchmark/                Ollama translation benchmarks and fixtures
+benchmark/product/         Signed app replay and scoring
+benchmark/agent/           Instruction study and inventory
+benchmark/                 Historical Ollama translation benchmark
 .github/workflows/        macOS build, test, and manual delivery workflow
 ```
 

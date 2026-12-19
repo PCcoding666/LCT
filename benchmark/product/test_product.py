@@ -64,3 +64,24 @@ class ProductTests(unittest.TestCase):
             baseline = grade(case, dict(failure=error), "offline")
             result = report({}, {"base": [baseline], "new": [candidate]})
             self.assertEqual(bool(result["issues"]), error != "ollama")
+
+    def test_first_translation_total_preserves_paired_times_and_partial_samples(self):
+        case = dict(id="x", reference="text", facts=["原文"])
+        ready = dict(started=True, source="text", translated="原文", complete=True)
+        rows = [grade(case, dict(ready, startMs=start, loadMs=load, firstTranslationMs=first))
+                for start, load, first in [(1, 2, 900), (500, 3, 100), (400, 800, 1)]]
+        stats = summarize(rows + [grade(case, {})])
+        self.assertEqual(stats["readyToTranslationMs"], 903)
+        self.assertEqual(stats["readyToTranslationMsP95"], 1201)
+        self.assertEqual(stats["readyToTranslationMsN"], 3)
+        self.assertEqual(stats["hits"], 3)
+        self.assertEqual(stats["facts"], 4)
+
+    def test_table_distinguishes_unavailable_performance_and_failed_attempts(self):
+        from scorecard import table
+        case = dict(id="x", reference="text", facts=["原文"])
+        blocked = summarize([grade(case, {"failure": "ollama"}, "offline")])
+        md = table(dict(revisions={"new": "ab123456"}, summary={"new": {"offline": blocked}}))
+        self.assertIn("0/1", md)
+        self.assertIn("—", md)
+        self.assertNotIn("None", md)

@@ -66,7 +66,11 @@ def summarize(rows):
         return round(sum(r[key] for r in rows) / n, 4) if n else None
     stats = dict(samples=len(rows), started=sum(r["started"] for r in rows), completed=sum(r["ok"] for r in rows),
                  wordErrorRate=fraction("errors", "words"), factRecall=fraction("hits", "facts"))
-    for key in TIMES:
+    for key in ("errors", "words", "hits", "facts"):
+        stats[key] = sum(r[key] for r in rows)
+    rows = [dict(r, readyToTranslationMs=r.get("loadMs", 0) + r["startMs"] + r["firstTranslationMs"])
+            if "startMs" in r and "firstTranslationMs" in r else r for r in rows]
+    for key in (*TIMES, "readyToTranslationMs"):
         times = sorted(r[key] for r in rows if r["ok"] and r.get(key) is not None)
         if times:
             stats[key] = statistics.median(times)
@@ -215,7 +219,8 @@ def main():
         with args.out.open("x") as stream:
             json.dump(result, stream, indent=2)
             stream.write("\n")
-        print(json.dumps(result["summary"], indent=2))
+        from scorecard import table
+        print(table(result))
         if result["issues"]:
             raise SystemExit(", ".join(result["issues"]))
 
