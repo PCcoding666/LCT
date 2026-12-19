@@ -143,6 +143,31 @@ final class CaptionOnlyTestHarness {
 
 @MainActor
 final class CaptionOnlyLifecycleTests: XCTestCase {
+    func testLiveTranslation_StopDuringDraft_PreservesBilingualCaptionOnce() async {
+        for receivesFinal in [false, true] {
+            var settings = CaptionOnlyTestHarness.settings()
+            settings.translationEnabled = true
+            settings.liveDraftTranslation = true
+            let translator = CaptionOnlyTestHarness.Translator()
+            translator.ready = true
+            let harness = CaptionOnlyTestHarness(settings: settings, translator: translator)
+            await harness.viewModel.start()
+            let id = UUID()
+            harness.speech.emit("The final words", isVolatile: true, taskID: id)
+            if receivesFinal {
+                harness.speech.onStop = { [weak speech = harness.speech] in
+                    speech?.emit("The final words.", taskID: id)
+                }
+            }
+            await harness.viewModel.stop()
+            let text = receivesFinal ? "The final words." : "The final words"
+            XCTAssertEqual(harness.viewModel.segments.map(\.state), [.translated])
+            XCTAssertEqual(harness.viewModel.sessionTranscript.entries.map(\.translatedText), ["Translated: " + text])
+            XCTAssertEqual(translator.texts, [text])
+            XCTAssertEqual(harness.viewModel.captureState, .idle)
+        }
+    }
+
     func testCaptionOnly_StopWithTranslationReady_FlushesSourceWithoutStartingNewInference() async {
         var settings = CaptionOnlyTestHarness.settings()
         settings.translationEnabled = true

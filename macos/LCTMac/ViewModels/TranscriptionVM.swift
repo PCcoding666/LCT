@@ -993,13 +993,19 @@ class TranscriptionViewModel: ObservableObject {
         micSilenceNoticeId = nil
         modelDownloadNoticeId = nil
         await audioCaptureService.stopCapture()
-        translationQueue.cancelAll()
+        translationQueue.cancelPendingDebounce()
+        translationQueue.cancel(segmentIds: Set(liveDraftSegmentIds.values))
         await speechEngine.stop()
         // Some recognizers finish with only a partial result. Preserve each
         // remaining visible draft after final callbacks have been drained;
         // a lane that delivered its final result has no draft left to repeat.
         for lane in [AudioSource.microphone, .system] {
             finalizeLaneDraft(lane)
+        }
+        // Audio is already stopped. Let finalized captions settle before
+        // freezing the export, with a hard bound for a slow or stuck engine.
+        if settings.translationEnabled && settings.liveDraftTranslation {
+            await translationQueue.waitForFinals(within: .seconds(3))
         }
         cancelPendingTranslation()
         preparingSpeechLanguage = nil
@@ -1317,7 +1323,10 @@ class TranscriptionViewModel: ObservableObject {
     /// for rollback — a flushed leftover from a finished task can no longer be
     /// revised by the recognizer.
     private func appendFinalizedSegment(text: String, lane: AudioSource, trackForRollback: Bool) {
-        let newSegment = TranslationSegment(sourceText: text, state: canTranslate ? .translating : .captionOnly, source: lane)
+        let finishingLiveCaption = captureState == .stopping && settings.liveDraftTranslation &&
+            settings.translationEnabled && isTranslationReady && !isPaused
+        let translate = canTranslate || finishingLiveCaption
+        let newSegment = TranslationSegment(sourceText: text, state: translate ? .translating : .captionOnly, source: lane)
         if trackForRollback {
             activeTaskSegmentIds[lane, default: []].append(newSegment.id)
         }
@@ -1342,7 +1351,7 @@ class TranscriptionViewModel: ObservableObject {
 
         caption.updateOriginal(text)
 
-        if canTranslate {
+        if translate {
             let context = settings.contextAware ? caption.getContextForTranslation() : []
             translationQueue.enqueue(
                 segmentId: newSegment.id,

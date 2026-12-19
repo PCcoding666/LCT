@@ -20,6 +20,10 @@ NEWS = json.loads((HERE / "news.json").read_text())
 TIMES = ("startMs", "loadMs", "firstSourceMs", "firstTranslationMs", "wallMs")
 
 
+def cases(holdout):
+    return json.loads((HERE / "holdout.json").read_text()) if holdout else NEWS["cases"]
+
+
 def words(text):
     text = " ".join(re.findall("[a-z0-9]+", text.lower()))
     for src, dst in (("thirty fifth", "35th"), ("twentieth", "20th"), ("forty three", "43"),
@@ -144,15 +148,19 @@ def failures(summary):
     return issues
 
 
-def report(revisions, rows):
+def report(revisions, rows, holdout=False):
     summary = {key: {mode: summarize([r for r in samples if r["lane"] == mode])
                      for mode in sorted({r["lane"] for r in samples})} for key, samples in rows.items()}
     issues = failures(summary)
     for key, samples in rows.items():
         if any(r["failure"] == "launch" for r in samples):
             issues.append(f"{key}: missing result or offline isolation failed")
-    return dict(revisions=revisions, fixture=NEWS["sha256"],
-                cases=hashlib.sha256((HERE / "news.json").read_bytes()).hexdigest(),
+        if key == "base" and any(r["lane"] == "offline" and not r["ok"] and r["failure"] != "ollama"
+                                 for r in samples):
+            issues.append("base: unexpected offline failure")
+    manifest = "holdout.json" if holdout else "news.json"
+    return dict(revisions=revisions, fixture=NEWS["sha256"], suite=manifest,
+                cases=hashlib.sha256((HERE / manifest).read_bytes()).hexdigest(),
                 os=platform.mac_ver()[0],
                 chip=subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip(),
                 memory=int(subprocess.check_output(["sysctl", "-n", "hw.memsize"])),
@@ -171,6 +179,7 @@ def main():
     parser.add_argument("--video", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--repeat", type=int, default=3)
+    parser.add_argument("--holdout", action="store_true", help="Run the second speaker, separate from development clips")
     parser.add_argument("--live", action="store_true", help="Capture system audio during playback. Silence other apps first.")
     args = parser.parse_args()
     if args.repeat < 1:
@@ -191,8 +200,9 @@ def main():
             (scratch / key).mkdir()
             apps[key] = build(revision, scratch / key)
         rows = {key: [] for key in apps}
-        for i, rep, lane, key in schedule(len(NEWS["cases"]), args.repeat, list(apps), args.live):
-            case = NEWS["cases"][i]
+        clips = cases(args.holdout)
+        for i, rep, lane, key in schedule(len(clips), args.repeat, list(apps), args.live):
+            case = clips[i]
             audio = scratch / (case["id"] + ".wav")
             if not audio.exists():
                 command("ffmpeg", "-loglevel", "error", "-ss", str(case["start"]), "-i", video,
@@ -201,7 +211,7 @@ def main():
             row = sample(apps[key], audio, out, lane, video, case)
             rows[key].append(dict(row, repeat=rep + 1))
             print(key, row, flush=True)
-        result = report(revisions, rows)
+        result = report(revisions, rows, args.holdout)
         with args.out.open("x") as stream:
             json.dump(result, stream, indent=2)
             stream.write("\n")

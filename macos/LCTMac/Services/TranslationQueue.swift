@@ -155,6 +155,14 @@ class TranslationQueue: ObservableObject {
         }
     }
 
+    func waitForFinals(within limit: Duration) async {
+        let deadline = ContinuousClock.now.advanced(by: limit)
+        while currentTask?.isFinal == true || pendingTasks.contains(where: \.isFinal) {
+            guard !Task.isCancelled, ContinuousClock.now < deadline else { return }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
     /// Cancel all pending tasks
     func cancelAll() {
         debounceTask?.cancel()

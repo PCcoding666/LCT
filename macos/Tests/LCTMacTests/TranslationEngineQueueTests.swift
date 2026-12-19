@@ -92,6 +92,23 @@ final class TranslationEngineQueueTests: XCTestCase {
         return condition()
     }
 
+    func testTranslation_StopBudgetExpires_CancelledFinalCannotPublishLate() async {
+        let engine = LateStreamEngine()
+        let queue = TranslationQueue(engine: engine)
+        var completions = 0
+        queue.onTranslationComplete = { _ in completions += 1 }
+        queue.enqueue(segmentId: UUID(), text: "Last caption", isFinal: true)
+        let started = await waitFor { !engine.calls.isEmpty }
+        guard started else { return XCTFail("Translation did not start") }
+        await queue.waitForFinals(within: .zero)
+        XCTAssertTrue(queue.isProcessing)
+        queue.cancelAll()
+        engine.finish(0, token: "expired")
+        await Task.yield()
+        XCTAssertEqual(completions, 0)
+        XCTAssertFalse(queue.isProcessing)
+    }
+
     func testTranslation_DisabledDuringStream_DiscardsLateTokensAndCompletion() async {
         let engine = LateStreamEngine()
         defer { engine.releaseAll() }

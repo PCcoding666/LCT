@@ -91,7 +91,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         // Ensure the app is recognized as a foreground GUI application
-        // This is critical for SPM-built executables that aren't inside a .app bundle
         NSApp.setActivationPolicy(.regular)
         
         // Setup status bar item (optional)

@@ -7,6 +7,7 @@ import plistlib
 import re
 import subprocess
 import sys
+from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,7 +33,19 @@ def release_signature(description):
                (r"^Authority=Developer ID Application: .+", r"^Timestamp=.+", r"flags=.*\bruntime\b"))
 
 
+def missing_links(path, text):
+    for link in re.findall(r"\]\(([^)\s]+)\)", text):
+        url = urlsplit(link)
+        if url.scheme or url.netloc or not url.path:
+            continue
+        target = (ROOT / path).parent / unquote(url.path)
+        if not target.resolve().is_relative_to(ROOT) or not target.exists():
+            yield f"missing local target {url.path}"
+
+
 def violations(path, text):
+    if path.endswith(".md"):
+        yield from missing_links(path, text)
     if FORBIDDEN.search(path):
         yield "tracked private file, build artifact or archived target"
     if CREDENTIAL.search(text.replace("://user:pass@", "://") if "/Tests/" in path else text):

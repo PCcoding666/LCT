@@ -47,3 +47,20 @@ class ProductTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertTrue(failures({"base": base, "new": {"pipeline": dict(good, **{key:value})}}))
         self.assertTrue(failures({"base": {"pipeline": dict(good, completed=0)}, "new": {"pipeline": good}}))
+
+    def test_holdout_is_distinct_and_uses_the_same_recording(self):
+        from run import cases
+        main = cases(False)
+        fresh = cases(True)
+        self.assertTrue(main and fresh)
+        for item in fresh:
+            self.assertTrue(all(i["start"] + i["length"] <= item["start"] for i in main))
+
+    def test_offline_control_cannot_hide_a_broken_harness(self):
+        from run import report
+        case = dict(id="test", reference="test", facts=["测试"])
+        candidate = grade(case, dict(started=True, source="test", translated="测试", complete=True), "offline")
+        for error in ["launch", "speech", "capture", "ollama"]:
+            baseline = grade(case, dict(failure=error), "offline")
+            result = report({}, {"base": [baseline], "new": [candidate]})
+            self.assertEqual(bool(result["issues"]), error != "ollama")

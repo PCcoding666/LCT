@@ -35,3 +35,8 @@ class RepositoryContracts(unittest.TestCase):
         self.assertTrue(release_signature(good))
         for field in ("Timestamp=", "Developer ID Application", "runtime"):
             self.assertFalse(release_signature(good.replace(field, "")))
+
+    def test_missing_local_guide_is_rejected_but_urls_and_anchors_are_skipped(self):
+        from check_repo import missing_links
+        text = "[ok](../README.md#usage) [url](https://example.org/doc) [broken](./missing.md) [part](#here)"
+        self.assertEqual(list(missing_links("macos/TESTING.md", text)), ["missing local target ./missing.md"])
