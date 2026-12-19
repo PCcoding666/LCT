@@ -60,6 +60,7 @@ final class VerifyReleaseDmgTests: XCTestCase {
         XCTAssertTrue(source.contains("stapler validate"), "must validate the staple on the DMG")
         XCTAssertTrue(source.contains("spctl"), "must assess the DMG with spctl")
         XCTAssertTrue(source.contains("--verbose"), "must emit verbose diagnostics")
+        XCTAssertTrue(source.contains("context:primary-signature"))
         XCTAssertTrue(source.contains("--type open"), "must assess the DMG as an opened disk image")
         XCTAssertFalse(source.contains("hdiutil attach"), "must not mount the DMG")
         XCTAssertFalse(source.contains("--sign"), "must never sign the DMG")

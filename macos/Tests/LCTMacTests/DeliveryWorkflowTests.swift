@@ -39,6 +39,23 @@ final class DeliveryWorkflowTests: XCTestCase {
         XCTAssertTrue(source.contains("store-credentials"), "must store notarytool credentials as a keychain profile, never on the command line")
     }
 
+    func testOnlyManualDispatchCanDeliverAfterPassingAllGates() throws {
+        let source = try workflowSource()
+        let jobs = source.components(separatedBy: "\n  deliver:")
+        XCTAssertEqual(jobs.count, 2)
+        let continuous = try XCTUnwrap(jobs.first)
+        XCTAssertFalse(continuous.contains("secrets."))
+        XCTAssertTrue(continuous.contains("python3 tools/check_repo.py"))
+        var remaining = try XCTUnwrap(jobs.last)[...]
+        for step in ["needs: build-test", "if: github.event_name == 'workflow_dispatch'",
+                     "./package-app.sh", "check_repo.py --release", "Scripts/create-dmg.sh",
+                     "codesign --timestamp --sign", "Scripts/notarize-dmg.sh",
+                     "Scripts/verify-release-dmg.sh", "actions/upload-artifact@"] {
+            let match = try XCTUnwrap(remaining.range(of: step), "Expected ordered step \(step)")
+            remaining = remaining[match.upperBound...]
+        }
+    }
+
     func testDeliveryPipelineUsesExistingScriptsOnly() throws {
         let source = try workflowSource()
         XCTAssertTrue(source.contains("./package-app.sh"), "package-app.sh lives at the macos root and must be invoked as ./package-app.sh")
@@ -52,15 +69,13 @@ final class DeliveryWorkflowTests: XCTestCase {
         let source = try workflowSource()
         XCTAssertTrue(source.contains("base64 -D"), "macOS BSD base64 requires -D to decode")
         XCTAssertFalse(source.contains("--decode"), "GNU-only base64 --decode fails on macOS runners")
-        XCTAssertTrue(
-            source.contains("'^[0-9]+\\.[0-9]+\\.[0-9]+$'"),
-            "release-version validation must enforce strict x.y.z (three nonempty numeric components)"
-        )
+        XCTAssertTrue(source.contains("check_repo.py --release LCTMac.app"))
+        XCTAssertTrue(source.contains("plutil -extract CFBundleShortVersionString"))
     }
 
     func testVersionSourcesAndArtifactContract() throws {
         let source = try workflowSource()
-        XCTAssertTrue(source.contains("VERSION"), "version must come from macos/VERSION by default")
+        XCTAssertTrue(source.contains("RELEASE_VERSION=$version"))
         XCTAssertTrue(source.contains("release-version"), "an explicit release-version workflow input must override the version")
         XCTAssertTrue(source.contains(".dmg"), "must produce and upload a DMG")
         XCTAssertFalse(source.contains("zip"), "must never produce ZIP artifacts")
@@ -71,7 +86,9 @@ final class DeliveryWorkflowTests: XCTestCase {
         let source = try workflowSource()
         XCTAssertFalse(source.contains("echo ${{ secrets"), "must never echo secrets")
         XCTAssertTrue(source.contains("delete-keychain"), "must delete the temporary keychain")
-        XCTAssertTrue(source.contains("delete-credentials"), "must delete the stored notarytool profile")
+        XCTAssertFalse(source.contains("delete-credentials"))
+        XCTAssertTrue(source.contains("--keychain \"$HOME/Library/Keychains/$KEYCHAIN_NAME\""))
+        XCTAssertTrue(source.contains("LCT_NOTARY_KEYCHAIN="))
         XCTAssertTrue(source.contains("if: always()"), "cleanup must run even when delivery steps fail")
     }
 

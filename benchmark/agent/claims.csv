@@ -1,0 +1,320 @@
+snapshot,path,first_line,last_line,class,disposition_or_check
+22bb57e,.cursor/rules/cursor_rules.mdc,1,19,R,"Cursor front matter and syntax example, removed target"
+22bb57e,.cursor/rules/cursor_rules.mdc,20,24,R,Cursor file reference syntax
+22bb57e,.cursor/rules/cursor_rules.mdc,25,47,J,"Rule examples, presentation and maintenance preference"
+22bb57e,.cursor/rules/cursor_rules.mdc,48,48,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/cursor_rules.mdc,49,53,J,"Rule examples, presentation and maintenance preference"
+22bb57e,.cursor/rules/self_improve.mdc,1,1,R,Cursor activation metadata
+22bb57e,.cursor/rules/self_improve.mdc,2,2,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/self_improve.mdc,3,6,R,Cursor activation metadata
+22bb57e,.cursor/rules/self_improve.mdc,7,11,J,"Rule evolution heuristics, review thresholds and examples"
+22bb57e,.cursor/rules/self_improve.mdc,12,12,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/self_improve.mdc,13,41,J,"Rule evolution heuristics, review thresholds and examples"
+22bb57e,.cursor/rules/self_improve.mdc,42,42,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/self_improve.mdc,43,72,J,"Rule evolution heuristics, review thresholds and examples"
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,1,10,R,Cursor metadata and Taskmaster entry
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,11,11,J,Optional task planning and tagging techniques
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,12,12,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,13,57,J,Optional task planning and tagging techniques
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,58,58,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,59,70,J,Optional task planning and tagging techniques
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,71,71,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,72,99,J,Optional task planning and tagging techniques
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,100,100,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,101,106,J,Optional task planning and tagging techniques
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,107,107,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,108,151,J,Optional task planning and tagging techniques
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,152,152,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,153,159,J,Optional task planning and tagging techniques
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,160,160,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,161,162,J,Optional task planning and tagging techniques
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,163,163,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,164,166,J,Optional task planning and tagging techniques
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,167,167,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,168,177,J,Optional task planning and tagging techniques
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,178,178,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,179,190,J,Optional task planning and tagging techniques
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,191,194,R,Third-party Taskmaster calling conventions
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,195,196,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,197,215,R,Third-party Taskmaster calling conventions
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,216,216,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,217,221,R,Third-party Taskmaster calling conventions
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,222,248,J,"Estimation, decomposition and change planning"
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,249,270,R,External task states and fields
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,271,278,R,Taskmaster configuration and precedence
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,279,279,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,280,297,R,Taskmaster configuration and precedence
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,298,305,J,Choice of rules and next task
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,306,306,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,307,318,J,Choice of rules and next task
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,319,319,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,320,323,J,Choice of rules and next task
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,324,342,R,Taskmaster show and dependency commands
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,343,354,J,Task organization and iterative implementation
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,355,355,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,356,376,J,Task organization and iterative implementation
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,377,377,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,378,387,J,Task organization and iterative implementation
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,388,388,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,389,391,J,Task organization and iterative implementation
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,392,392,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,393,395,J,Task organization and iterative implementation
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,396,396,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,397,399,J,Task organization and iterative implementation
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,400,400,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,401,409,J,Task organization and iterative implementation
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,410,410,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/dev_workflow.mdc,411,424,J,Task organization and iterative implementation
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,1,8,R,Cursor metadata and Taskmaster MCP/CLI reference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,9,9,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,10,10,R,Cursor metadata and Taskmaster MCP/CLI reference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,11,11,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,12,12,J,External MCP preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,13,22,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,23,24,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,25,31,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,32,32,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,33,46,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,47,48,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,49,55,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,56,56,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,57,63,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,64,65,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,66,87,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,88,88,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,89,95,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,96,97,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,98,107,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,108,109,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,110,117,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,118,119,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,120,125,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,126,126,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,127,133,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,134,135,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,136,148,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,149,150,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,151,166,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,167,168,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,169,170,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,171,171,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,172,180,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,181,182,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,183,195,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,196,197,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,198,209,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,210,211,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,212,221,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,222,223,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,224,230,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,231,231,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,232,238,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,239,240,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,241,254,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,255,256,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,257,269,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,270,271,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,272,281,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,282,283,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,284,294,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,295,296,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,297,311,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,312,312,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,313,314,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,315,316,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,317,324,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,325,326,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,327,336,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,337,338,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,339,348,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,349,350,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,351,358,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,359,360,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,361,372,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,373,374,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,375,386,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,387,388,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,389,400,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,401,402,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,403,415,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,416,417,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,418,419,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,420,420,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,421,432,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,433,433,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,434,436,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,437,438,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,439,441,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,442,442,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,443,448,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,449,449,J,Retired tooling or authoring preference
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,450,458,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,459,460,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,461,467,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,468,469,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,470,480,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,481,482,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,483,490,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,491,492,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,493,499,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,500,501,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,502,509,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,510,511,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,512,523,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,524,525,R,Third-party CLI options or MCP schema
+22bb57e,.cursor/rules/taskmaster/taskmaster.mdc,526,558,R,"Third-party Taskmaster command signatures, parameters, environment and examples"
+22bb57e,.qoder/quests/brand-identity-replacement.md,1,13,J,Retired Windows identity proposal
+22bb57e,.qoder/quests/brand-identity-replacement.md,14,22,R,Windows archive project structure
+22bb57e,.qoder/quests/brand-identity-replacement.md,23,324,J,"Retired branding, UI, packaging and documentation scope"
+22bb57e,.qoder/quests/brand-identity-replacement.md,325,344,R,Windows-only dependencies
+22bb57e,.qoder/quests/brand-identity-replacement.md,345,408,J,Obsolete Windows delivery goals
+22bb57e,.qoder/quests/version-management-enhancement.md,1,6,J,Retired Windows version proposal
+22bb57e,.qoder/quests/version-management-enhancement.md,7,12,R,Windows archive build characteristics
+22bb57e,.qoder/quests/version-management-enhancement.md,13,398,J,"Unadopted Windows release, migration, QA and rollout design"
+22bb57e,.qoder/rules/languaue.md,1,5,R,Qoder activation metadata
+22bb57e,.qoder/rules/languaue.md,6,7,J,Language choice conflicts with bilingual product and localized guides
+22bb57e,.taskmaster/templates/example_prd.txt,1,47,J,"Generic PRD discovery, scope, dependencies and risk questions"
+22bb57e,AGENTS.md,1,11,R,"Package.swift, git tree, WINDOWS_ARCHIVE"
+22bb57e,AGENTS.md,12,14,E,check_repo.violations (archived target and runners)
+22bb57e,AGENTS.md,15,17,R,SwiftPM and Scripts/run_tests.sh
+22bb57e,AGENTS.md,18,20,E,"DevRunTests, SignAppTests, check_repo.LAUNCH"
+22bb57e,AGENTS.md,21,22,E,"DeliveryWorkflowTests, Scripts/run_tests.sh"
+22bb57e,AGENTS.md,23,26,R,"package-app.sh, historical run_benchmark.py"
+22bb57e,AGENTS.md,27,30,E,check_repo.violations (Swift declarations and feature folders)
+22bb57e,AGENTS.md,31,31,E,Swift 6 actor isolation on UI types and TranslationEngine
+22bb57e,AGENTS.md,32,32,J,Fixture realism and determinism need review
+22bb57e,AGENTS.md,33,34,E,XCTest discovery and declaration prefix lint
+22bb57e,AGENTS.md,35,35,E,check_repo.validate_title for squash PR title
+22bb57e,AGENTS.md,36,38,J,"PR explanation, issue relevance and screenshots require review"
+22bb57e,AGENTS.md,39,40,J,Live audio and visual acceptance require separate evidence
+22bb57e,AGENTS.md,41,44,E,DeliveryWorkflowTests ordered manual dispatch
+22bb57e,AGENTS.md,45,45,E,"check_repo.FORBIDDEN and CREDENTIAL, .gitignore"
+22bb57e,AGENTS.md,46,46,J,Retained verbatim in C (privacy)
+22bb57e,AGENTS.md,47,47,E,"InternalEndpointConstraintTests, OllamaEndpointSecurityTests, check_repo.CREDENTIAL"
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,1,6,R,Historical branch and plan metadata
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,7,8,J,Sequencing preference
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,9,14,E,DeliveryWorkflowTests (actual seven-secret preflight)
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,15,22,E,Scripts/run_tests.sh
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,23,25,E,InfoPlistTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,26,26,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,27,29,E,InfoPlistTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,30,30,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,31,31,E,InfoPlistTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,32,32,E,VersionStampTests (VERSION replaces tag)
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,33,33,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,34,36,E,VersionStampTests (VERSION replaces tag)
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,37,37,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,38,38,E,VersionStampTests (VERSION replaces tag)
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,39,39,E,SignAppTests and EmbeddedFrameworkSigningTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,40,40,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,41,43,E,SignAppTests and EmbeddedFrameworkSigningTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,44,44,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,45,45,E,SignAppTests and EmbeddedFrameworkSigningTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,46,46,E,CreateDmgTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,47,47,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,48,50,E,CreateDmgTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,51,51,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,52,52,E,CreateDmgTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,53,53,E,NotarizeDmgTests (keychain profile)
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,54,54,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,55,57,E,NotarizeDmgTests (keychain profile)
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,58,58,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,59,59,E,NotarizeDmgTests (keychain profile)
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,60,60,E,VerifyReleaseDmgTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,61,61,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,62,64,E,VerifyReleaseDmgTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,65,65,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,66,66,E,VerifyReleaseDmgTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,67,67,E,"DeliveryWorkflowTests (manual gate, DMG only)"
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,68,68,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,69,75,E,"DeliveryWorkflowTests (manual gate, DMG only)"
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,76,76,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,77,77,E,"DeliveryWorkflowTests (manual gate, DMG only)"
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,78,82,J,Requires Apple credentials and live independent acceptance
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,83,85,E,HistoryConsentTests and HistoryGatingTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,86,86,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,87,88,E,HistoryConsentTests and HistoryGatingTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,89,89,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,90,90,E,HistoryConsentTests and HistoryGatingTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,91,91,E,DiagnosticsPrivacyTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,92,92,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,93,94,E,DiagnosticsPrivacyTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,95,95,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,96,96,E,DiagnosticsPrivacyTests
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,97,97,E,OllamaEndpointSecurityTests (legacy)
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,98,98,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,99,100,E,OllamaEndpointSecurityTests (legacy)
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,101,101,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,102,102,E,OllamaEndpointSecurityTests (legacy)
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,103,103,J,"Accuracy of guide, onboarding and hotkeys"
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,104,104,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,105,105,J,"Accuracy of guide, onboarding and hotkeys"
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,106,106,E,Local Markdown target check
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,107,107,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,108,108,J,Documentation changes
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,109,111,J,Unadopted accessibility/localization/update proposals and task ordering
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,112,112,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,113,114,J,Unadopted accessibility/localization/update proposals and task ordering
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,115,115,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,116,117,J,Unadopted accessibility/localization/update proposals and task ordering
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,118,118,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,119,119,J,Unadopted accessibility/localization/update proposals and task ordering
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,120,120,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,121,123,J,Unadopted accessibility/localization/update proposals and task ordering
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,124,124,R,Historical paths and suggested commit examples
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,125,136,J,Unadopted accessibility/localization/update proposals and task ordering
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,137,141,E,"DeliveryWorkflowTests, check_release, HistoryConsentTests, DiagnosticsPrivacyTests"
+22bb57e,docs/superpowers/plans/2026-08-25-macos-delivery-hardening.md,142,143,J,"Documentation fidelity, breadth of accessibility and rollout"
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,1,6,J,Historical scope and team ownership (landed with PR after baseline)
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,7,12,R,"Package.swift, issue and architecture"
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,13,17,E,"CaptionOnlyLifecycleTests, SessionExportVMTests, SystemAudioDeniedNoticeTests"
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,18,18,E,"CaptionHistoryPersistenceTests, HistoryConsentTests"
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,19,20,E,"LocalModelStoreTests, check_repo.FORBIDDEN"
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,21,22,E,DeliveryWorkflowTests
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,23,45,R,"TranslationEngine, EmbeddedTranslationService, AppSettings"
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,46,55,E,"CaptionOnlyLifecycleTests, TranslationEngineQueueTests, RepeatedCaptionQueueTests"
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,56,61,E,"LocalModelStoreTests, EmbeddedFrameworkSigningTests and check_release"
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,62,65,J,Live runtime and UI acceptance
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,66,70,R,Superseded implementation checklist
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,71,72,J,Real installation and permission acceptance
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,73,80,E,"LocalModelStoreTests, TranslationEngineQueueTests, SystemAudioDeniedNoticeTests, EmbeddedFrameworkSigningTests"
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,81,84,E,Scripts/run_tests.sh and DevRunTests
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,85,103,R,Historical completion claims superseded by current run
+56fd006,docs/superpowers/plans/2026-11-04-embedded-translation.md,104,107,J,Remaining live evidence and release decisions
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,1,31,R,Dated implementation inventory (superseded)
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,32,36,E,"check_repo.check_release, SignAppTests, VerifyReleaseDmgTests"
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,37,37,E,"CreateDmgTests, check_release and DeliveryWorkflowTests (DMG only)"
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,38,38,E,"VersionStampTests and manual build input, numeric format only"
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,39,40,E,DeliveryWorkflowTests (manual dispatch replaces tag)
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,41,44,E,"HistoryConsentTests, DiagnosticsPrivacyTests, OllamaEndpointSecurityTests"
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,45,46,J,Accuracy of user instructions and setup
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,47,49,J,"Accessibility, localization and updates roadmap"
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,50,53,R,Script names and design table
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,54,57,E,"DevRunTests, SignAppTests, NotarizeDmgTests and CreateDmgTests"
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,58,60,E,"VersionStampTests, DeliveryWorkflowTests (VERSION and dispatch replace tags)"
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,61,63,E,"HistoryGatingTests, DiagnosticsPrivacyTests, InternalEndpointConstraintTests"
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,64,64,J,Onboarding copy judgment
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,65,66,E,InfoPlistTests
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,67,75,E,"DeliveryWorkflowTests, required signing secrets gate"
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,76,82,J,Historical scope and tradeoffs
+22bb57e,docs/superpowers/specs/2026-08-25-macos-delivery-hardening-design.md,83,90,E,"InfoPlistTests, offline XCTest, DeliveryWorkflowTests, HistoryConsentTests"
+22bb57e,macos/IMPROVEMENT_PLAN.md,1,9,J,Retired product comparison and proposed architecture
+22bb57e,macos/IMPROVEMENT_PLAN.md,10,18,R,Historical component comparison in archived tree
+22bb57e,macos/IMPROVEMENT_PLAN.md,19,44,J,Superseded architecture diagram
+22bb57e,macos/IMPROVEMENT_PLAN.md,45,73,R,SpeechEngineSelectionTests and QwenSegmentationTests replace Apple-only design
+22bb57e,macos/IMPROVEMENT_PLAN.md,74,91,E,"TranslationQueueTests, RepeatedCaptionQueueTests, TranslationQueueStreamingTests"
+22bb57e,macos/IMPROVEMENT_PLAN.md,92,114,R,Caption model and CaptionSegmenterTests
+22bb57e,macos/IMPROVEMENT_PLAN.md,115,142,R,Legacy service management now outside production path
+22bb57e,macos/IMPROVEMENT_PLAN.md,143,158,J,Translation quality aims measured separately by product replay
+22bb57e,macos/IMPROVEMENT_PLAN.md,159,207,J,UI proposals and optional embellishments
+22bb57e,macos/IMPROVEMENT_PLAN.md,208,227,R,AppCoordinator and MainWindowCommands
+22bb57e,macos/IMPROVEMENT_PLAN.md,228,251,E,HistoryServiceTests and HistoryConsentTests
+22bb57e,macos/IMPROVEMENT_PLAN.md,252,266,E,ModelsTests and ModelLifecycleTests
+22bb57e,macos/IMPROVEMENT_PLAN.md,267,275,J,Unadopted update mechanism
+22bb57e,macos/IMPROVEMENT_PLAN.md,276,285,E,OnboardingResumeTests
+22bb57e,macos/IMPROVEMENT_PLAN.md,286,328,R,"Project tree, including obsolete paths"
+22bb57e,macos/IMPROVEMENT_PLAN.md,329,360,J,Estimates and priority list
+22bb57e,macos/IMPROVEMENT_PLAN.md,361,365,R,Package.swift and Package.resolved
+22bb57e,macos/IMPROVEMENT_PLAN.md,366,370,J,Unadopted dependencies
+22bb57e,macos/IMPROVEMENT_PLAN.md,371,383,E,"InfoPlistTests, SystemAudioPermissionProbeTests"
+56fd006,AGENTS.md,38,38,J,PR setup disclosure updated by #27

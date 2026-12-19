@@ -74,6 +74,7 @@ final class NotarizeDmgTests: XCTestCase {
     func testSourceContract() throws {
         let source = try String(contentsOf: scriptURL, encoding: .utf8)
         XCTAssertTrue(source.contains("notarytool submit"), "must submit via notarytool")
+        XCTAssertTrue(source.contains("LCT_NOTARY_KEYCHAIN"))
         XCTAssertTrue(source.contains("--wait"), "must wait for notarization to complete")
         XCTAssertTrue(source.contains("--keychain-profile"), "must authenticate via a keychain profile")
         XCTAssertTrue(source.contains("stapler staple"), "must staple the DMG")

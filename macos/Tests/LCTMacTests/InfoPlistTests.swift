@@ -7,6 +7,15 @@ import Foundation
 /// usage-description keys may be added.
 final class InfoPlistTests: XCTestCase {
 
+    func testLaunch_RequiresApplicationBundleWithPrivacyDescriptions() throws {
+        let info = try XCTUnwrap(loadPlist())
+        let bundle = URL(fileURLWithPath: "/Applications/LCTMac.app")
+        let bare = URL(fileURLWithPath: "/project/.build/debug")
+        XCTAssertFalse(LCTMacApp.canLaunch(from: bare, info: info))
+        XCTAssertFalse(LCTMacApp.canLaunch(from: bundle, info: [:]))
+        XCTAssertTrue(LCTMacApp.canLaunch(from: bundle, info: info))
+    }
+
     private func loadPlist() -> [String: Any]? {
         // #filePath = .../macos/Tests/LCTMacTests/InfoPlistTests.swift
         let sourceURL = URL(fileURLWithPath: #filePath)

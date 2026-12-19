@@ -10,7 +10,7 @@
     <key>com.apple.security.app-sandbox</key>
     <false/>
     
-    <!-- Network (for Ollama API) -->
+    <!-- Network access for optional model downloads -->
     <key>com.apple.security.network.client</key>
     <true/>
     

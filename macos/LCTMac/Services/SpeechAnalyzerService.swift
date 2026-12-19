@@ -150,6 +150,22 @@ private final class LaneRegistry: @unchecked Sendable {
     }
 }
 
+@MainActor
+enum SpeechAuthorization {
+    typealias Reply = @Sendable (SFSpeechRecognizerAuthorizationStatus) -> Void
+
+    static func request(
+        current: SFSpeechRecognizerAuthorizationStatus = SFSpeechRecognizer.authorizationStatus(),
+        prompt: (@escaping Reply) -> Void = { SFSpeechRecognizer.requestAuthorization($0) }
+    ) async -> SFSpeechRecognizerAuthorizationStatus {
+        guard current == .notDetermined else { return current }
+        // Speech may reply on a background queue. Only the awaiting caller is main-actor isolated.
+        return await withCheckedContinuation { continuation in
+            prompt { status in continuation.resume(returning: status) }
+        }
+    }
+}
+
 /// Apple speech recognition service using SFSpeechRecognizer.
 /// Supports up to two concurrent lanes (.system + .microphone), each with its
 /// own recognizer and recognition task; results are tagged with the producing
@@ -220,25 +236,6 @@ class SpeechAnalyzerService: ObservableObject {
         SourceLanguage.allCases.filter { isLanguageAvailable($0) }
     }
 
-    // MARK: - Authorization
-
-    nonisolated func requestAuthorization() async -> SFSpeechRecognizerAuthorizationStatus {
-        appLog("[SpeechAnalyzerService] requestAuthorization() - checking current status...")
-        let currentStatus = SFSpeechRecognizer.authorizationStatus()
-        appLog("[SpeechAnalyzerService] Current authorization status: \(currentStatus.rawValue)")
-
-        if currentStatus == .notDetermined {
-            appLog("[SpeechAnalyzerService] Status is notDetermined, requesting authorization from system...")
-            return await withCheckedContinuation { continuation in
-                SFSpeechRecognizer.requestAuthorization { status in
-                    continuation.resume(returning: status)
-                }
-            }
-        }
-
-        return currentStatus
-    }
-
     // MARK: - Recognition Control
 
     /// Start recognition for the given audio sources (one independent lane each).
@@ -248,7 +245,7 @@ class SpeechAnalyzerService: ObservableObject {
         appLog("[SpeechAnalyzerService] start() called for lanes: \(sources.map { $0.rawValue })")
 
         appLog("[SpeechAnalyzerService] Requesting/checking authorization status...")
-        let status = await requestAuthorization()
+        let status = await SpeechAuthorization.request()
         appLog("[SpeechAnalyzerService] Authorization status: \(status.rawValue)")
 
         // If not authorized, fail immediately

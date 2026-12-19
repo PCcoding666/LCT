@@ -9,6 +9,19 @@ struct LCTMacApp: App {
         return !AppSettings.hasCompletedSetup
     }()
     
+    init() {
+        guard Self.canLaunch(from: Bundle.main.bundleURL, info: Bundle.main.infoDictionary ?? [:]) else {
+            FileHandle.standardError.write(Data("Launch LCT with macos/Scripts/dev-run.sh to preserve audio permissions.\n".utf8))
+            exit(EXIT_FAILURE)
+        }
+    }
+
+    nonisolated static func canLaunch(from url: URL, info: [String: Any]) -> Bool {
+        url.pathExtension == "app" && info["CFBundleIdentifier"] as? String == "com.lct.mac" &&
+            ["NSAudioCaptureUsageDescription", "NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription"]
+                .allSatisfy { !(info[$0] as? String ?? "").isEmpty }
+    }
+
     var body: some Scene {
         // Main Window — a single Window, not a WindowGroup: the app has one
         // view model (owned by AppCoordinator), and closing this window only

@@ -38,6 +38,11 @@ if [ -z "${LCT_SIGN_IDENTITY:-}" ]; then
     exit 1
 fi
 
+if [ "$LCT_SIGN_IDENTITY" = "-" ]; then
+    echo "sign-app.sh: ad-hoc signing cannot retain capture permissions" >&2
+    exit 1
+fi
+
 if [ ! -d "$APP" ]; then
     echo "sign-app.sh: error: app bundle not found: $APP" >&2
     exit 1
@@ -63,7 +68,7 @@ fi
 
 # Sign nested code bundles (e.g. the MLX Metal shader bundle) before the
 # outer app seal; the outer signature does not re-sign nested code.
-for NESTED in "$APP/Contents/Resources/"*.bundle; do
+for NESTED in "$APP/Contents/Frameworks/"*.framework "$APP/Contents/Resources/"*.bundle; do
     [ -d "$NESTED" ] || continue
     if ! codesign --force \
         --sign "$LCT_SIGN_IDENTITY" \

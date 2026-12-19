@@ -401,3 +401,16 @@ LiveCaptionsTranslator-Setup*.exe
 macos/.build/
 macos/.swiftpm/
 macos/LCTMac.app/
+
+# Local diagnostics and release staging
+*.dmg
+*.pkg
+*.selftest.json
+*.dual-selftest.json
+*.xcarchive/
+*.provisionprofile
+*.p8
+*.p12
+*.sqlite*
+.codex/
+.workbuddy-ai/

@@ -1,0 +1,16 @@
+{
+  "source": "https://commons.wikimedia.org/wiki/File:Kennedy_inauguration_footage.ogv",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/0/06/Kennedy_inauguration_footage.ogv",
+  "sha256": "8dc3915ed89fc482cd675620b3899e4ca8001fa19b10b8ee47b80727b2325d88",
+  "cases": [
+    {"id":"office","start":4.9,"length":8.75,
+     "reference":"John F Kennedy settles into office as the thirty fifth president of the United States the youngest man and the first Roman Catholic ever elected to the office",
+     "facts":["肯尼迪|甘迺迪","(?:35|三十五)任|第(?:35|三十五)位","最年轻","天主教"]},
+    {"id":"election","start":13.58,"length":6.57,
+     "reference":"The first president born in the twentieth century he comes to office after one of the narrowest elections in American history",
+     "facts":["(?:二十|20)世纪","总统","选举|大选","美国"]},
+    {"id":"transfer","start":20.15,"length":10.95,
+     "reference":"At forty three years of age Mister Kennedy takes over the power that for eight years has been vested in Dwight D Eisenhower who at seventy was the oldest occupant of the White House",
+     "facts":["(?:43|四十三)岁","(?:8|八)年","(?:70|七十)岁","白宫","艾森豪威尔|艾森豪|艾森霍威尔"]}
+  ]
+}

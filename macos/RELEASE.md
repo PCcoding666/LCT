@@ -101,7 +101,7 @@ gh secret set LCT_TEAM_ID --repo $REPO
 gh secret list --repo $REPO          # 应该列出这 7 个名字
 ```
 
-设置完后删掉本地的 .p12 文件。
+配置完成后妥善保管证书和私钥备份，清理临时导出文件。
 
 ## 三、发布一个版本
 
@@ -114,7 +114,7 @@ gh secret list --repo $REPO          # 应该列出这 7 个名字
    gh run watch --repo PCcoding666/LCT
    ```
 
-   这个 workflow 会依次：检查 7 个 secrets 是否都已配置 → 构建并测试 → Developer ID 签名 → 打成 DMG → 提交公证并 staple → Gatekeeper 验证。缺少任何 secret 时，它会在第一步失败并列出缺了哪些。
+   先构建并测试。通过后，交付任务检查 7 项凭据，逐个签署内嵌组件、应用与 DMG，提交公证并附上票据，最后执行 Gatekeeper 验证。交付任务会列出缺少的凭据名称。
 
 3. **下载 DMG**：
 
@@ -141,7 +141,7 @@ spctl -a -vvv -t open --context context:primary-signature LCT-1.1.0.dmg
 
 然后打开 DMG，把 LCT 拖到「应用程序」，双击启动。不应出现「无法验证开发者」或「已损坏」的提示，接着会进入权限引导。
 
-**首次发布时的已知风险**：当前流程只给 DMG 里的 app 签名，DMG 本身不签名。Apple 支持对未签名的 DMG 做公证和 staple，但 CI 最后一步对 DMG 做 Gatekeeper 评估，未签名的 DMG 能否通过这一步，要等第一次真实发布才能确认。如果只有这一步失败，修复办法是在公证之前用 Developer ID 给 DMG 也签上名（`codesign --sign "$LCT_SIGN_IDENTITY" --timestamp LCT-x.y.z.dmg`）。
+CI 仅在完成公证、装订并通过 Gatekeeper 检查后上传 DMG。开发签名或关闭安全时间戳的包会在交付检查时被拒绝。
 
 ## 五、不走 CI，在本机手动发布（可选）
 
@@ -157,7 +157,10 @@ xcrun notarytool store-credentials lct-notary --apple-id <Apple ID> --team-id <T
 cd macos
 export LCT_SIGN_IDENTITY="Developer ID Application: <姓名> (<Team ID>)"
 RELEASE_VERSION=1.1.0 BUILD_NUMBER=1 ./package-app.sh
+python3 ../tools/check_repo.py --release LCTMac.app
 Scripts/create-dmg.sh LCTMac.app LCT-1.1.0.dmg
+codesign --timestamp --sign "$LCT_SIGN_IDENTITY" LCT-1.1.0.dmg
+codesign --verify --strict LCT-1.1.0.dmg
 LCT_NOTARY_PROFILE=lct-notary Scripts/notarize-dmg.sh LCT-1.1.0.dmg
 Scripts/verify-release-dmg.sh LCT-1.1.0.dmg
 ```

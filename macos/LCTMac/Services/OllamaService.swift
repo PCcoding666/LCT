@@ -330,7 +330,7 @@ class OllamaService: ObservableObject {
             let ollamaResponse = try JSONDecoder().decode(OllamaChatResponse.self, from: data)
 
             let latencyMs = Int(Date().timeIntervalSince(startTime) * 1000)
-            var output = OllamaTranslationOutput()
+            var output = TranslationOutput()
             output.append(ollamaResponse.message?.content ?? "")
             output.flushPartialMarker()
 
@@ -406,7 +406,7 @@ class OllamaService: ObservableObject {
                 throw OllamaError.invalidResponse
             }
 
-            var output = OllamaTranslationOutput()
+            var output = TranslationOutput()
             for try await line in asyncBytes.lines {
                 try Task.checkCancellation()
 

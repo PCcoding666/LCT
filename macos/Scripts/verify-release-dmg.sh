@@ -6,7 +6,7 @@
 # Contract:
 #   - Exactly one argument: an existing .dmg file.
 #   - `stapler validate` checks the notarization staple on the DMG.
-#   - `spctl --assess --type open --verbose=4` performs the Gatekeeper
+#   - `spctl --assess --type open --context context:primary-signature --verbose=4` performs the Gatekeeper
 #     assessment as an opened disk image with verbose diagnostics.
 #   - Verification only: never mounts, extracts, modifies, signs, notarizes,
 #     or uses the network.
@@ -37,7 +37,7 @@ if ! xcrun stapler validate "$DMG"; then
     exit 1
 fi
 
-if ! spctl --assess --type open --verbose=4 "$DMG"; then
+if ! spctl --assess --type open --context context:primary-signature --verbose=4 "$DMG"; then
     echo "verify-release-dmg.sh: error: Gatekeeper assessment failed for $DMG" >&2
     exit 1
 fi

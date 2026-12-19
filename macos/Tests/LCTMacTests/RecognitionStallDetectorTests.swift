@@ -7,6 +7,22 @@ final class RecognitionStallDetectorTests: XCTestCase {
 
     private let t0 = Date(timeIntervalSince1970: 1_700_000_000)  // integer epoch: exact double arithmetic
 
+    func testRecognitionStall_InvalidAndStaleSamples_PreserveLastGoodClock() {
+        var detector = RecognitionStallDetector()
+        func sample(_ offset: Double, _ level: Float = 1) -> Bool {
+            detector.process(level: level, for: .system, at: t0.addingTimeInterval(offset))
+        }
+        XCTAssertFalse(sample(0))
+        XCTAssertFalse(sample(5))
+        XCTAssertFalse(sample(2))
+        XCTAssertFalse(sample(6))
+        XCTAssertFalse(sample(100, .infinity))
+        XCTAssertFalse(sample(100, .nan))
+        XCTAssertFalse(sample(.infinity))
+        XCTAssertFalse(sample(.nan))
+        XCTAssertTrue(sample(8))
+    }
+
     func testRecognitionStall_UnderEightSecondsAudible_DoesNotFire() {
         var detector = RecognitionStallDetector()
         XCTAssertFalse(detector.process(level: 0.5, for: .system, at: t0))
