@@ -1,0 +1,49 @@
+import unittest
+from run import counts, grade, summarize
+
+
+class ProductTests(unittest.TestCase):
+    def test_counts_handle_insertions_and_spoken_numbers(self):
+        self.assertEqual(counts("The thirty fifth president", "the 35th President."), (0, 3))
+        self.assertEqual(counts("A B C D", "a X c d e"), (2, 4))
+
+    def test_blocked_start_cannot_pass_or_vanish_from_denominator(self):
+        case = dict(id="news", reference="at age 43", facts=["43", "岁"])
+        missing = grade(case, {})
+        partial = grade(case, dict(started=True, source="At age 43", translated="年龄43", complete=True,
+                                   firstSourceMs=120, firstTranslationMs=450))
+        self.assertEqual(partial["hits"], 1)
+        self.assertEqual(missing["errors"], 3)
+        self.assertFalse(missing["ok"])
+        self.assertFalse(grade(case, dict(started=True, translated="43 岁"))["ok"])
+        self.assertEqual(summarize([missing, partial])["factRecall"], 0.25)
+        self.assertEqual(summarize([missing, partial])["firstSourceMs"], 120)
+        self.assertNotIn("translated", partial)
+
+    def test_lost_final_and_markers_are_failures(self):
+        case = dict(id="a", reference="one", facts=["一"])
+        row = dict(started=True, source="one", translated="一", complete=False)
+        self.assertFalse(grade(case, row)["ok"])
+        row.update(complete=True, translated="一</think>")
+        self.assertFalse(grade(case, row)["ok"])
+        row.update(translated="一")
+        self.assertTrue(grade(case, row)["ok"])
+
+    def test_pairs_keep_equal_work_and_alternate_order(self):
+        from run import schedule
+        rows = list(schedule(2, 3, ["base", "new"], False))
+        self.assertEqual(len(rows), 28)
+        self.assertEqual(rows[:2], [(0, 0, "asr", "base"), (0, 0, "asr", "new")])
+        self.assertEqual(rows[6:8], [(0, 1, "offline", "new"), (0, 1, "offline", "base")])
+        self.assertEqual(rows[14], (1, 0, "asr", "new"))
+        self.assertEqual(list(schedule(1, 1, ["new"], True)), [(0, 0, "live", "new")])
+
+    def test_regression_gate_handles_failed_launch_and_accuracy(self):
+        from run import failures
+        good = dict(completed=3, samples=3, wordErrorRate=0, factRecall=1)
+        base = dict(pipeline=good, offline=dict(good, completed=0, wordErrorRate=1, factRecall=0))
+        self.assertFalse(failures({"base": base, "new": {"pipeline": good, "offline": good}}))
+        for key, value in [("completed", 2), ("wordErrorRate", .1), ("factRecall", .8)]:
+            with self.subTest(key=key):
+                self.assertTrue(failures({"base": base, "new": {"pipeline": dict(good, **{key:value})}}))
+        self.assertTrue(failures({"base": {"pipeline": dict(good, completed=0)}, "new": {"pipeline": good}}))

@@ -8,7 +8,7 @@
 #   - LCT_NOTARY_PROFILE must name a `notarytool store-credentials` keychain
 #     profile; Apple credentials never appear on the command line.
 #   - Submit the DMG with --wait, then staple and validate the same DMG.
-#   - Never codesign the DMG; signing happens earlier (see sign-app.sh).
+#   - Never codesign the DMG; the workflow signs before submission.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -36,7 +36,11 @@ if [ ! -f "$DMG" ]; then
     exit 1
 fi
 
-if ! xcrun notarytool submit "$DMG" --wait --keychain-profile "$LCT_NOTARY_PROFILE"; then
+set -- --wait --keychain-profile "$LCT_NOTARY_PROFILE"
+if [ -n "${LCT_NOTARY_KEYCHAIN:-}" ]; then
+    set -- "$@" --keychain "$LCT_NOTARY_KEYCHAIN"
+fi
+if ! xcrun notarytool submit "$DMG" "$@"; then
     echo "notarize-dmg.sh: error: notarization failed for $DMG" >&2
     exit 1
 fi

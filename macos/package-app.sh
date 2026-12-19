@@ -35,9 +35,9 @@ otool -l "$APP/Contents/MacOS/LCTMac" | grep -F '@executable_path/../Frameworks'
 
 # Stamp version from the manually maintained VERSION file (or RELEASE_VERSION
 # env var) plus integer BUILD_NUMBER, so builds are distinguishable.
-RELEASE_VERSION="${RELEASE_VERSION:-$(tr -d '[:space:]' < VERSION)}"
-BUILD_NUMBER="${BUILD_NUMBER:-0}"
 Scripts/version-stamp.sh "$APP/Contents/Info.plist"
+RELEASE_VERSION=$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")
+BUILD_NUMBER=$(plutil -extract CFBundleVersion raw "$APP/Contents/Info.plist")
 
 # Release signing goes exclusively through Scripts/sign-app.sh: Developer ID
 # identity from LCT_SIGN_IDENTITY, hardened runtime, secure timestamp,

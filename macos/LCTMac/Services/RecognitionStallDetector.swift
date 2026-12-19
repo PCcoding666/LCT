@@ -42,12 +42,14 @@ struct RecognitionStallDetector {
     /// true exactly once per lane per session: on the first sample that pushes
     /// the lane's accumulated audible time to `requiredAudibleDuration`.
     mutating func process(level: Float, for source: AudioSource, at timestamp: Date) -> Bool {
+        guard level.isFinite, timestamp.timeIntervalSinceReferenceDate.isFinite else { return false }
         var state = lanes[source] ?? LaneState()
         defer { lanes[source] = state }
 
         if let last = state.lastSampleAt {
             let interval = timestamp.timeIntervalSince(last)
-            if interval > 0, level > levelThreshold {
+            guard interval.isFinite, interval > 0 else { return false }
+            if level > levelThreshold {
                 state.audibleSeconds += interval
             }
         }

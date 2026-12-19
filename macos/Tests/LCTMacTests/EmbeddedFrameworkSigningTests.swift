@@ -5,10 +5,11 @@ final class EmbeddedFrameworkSigningTests: XCTestCase {
     func testSigning_EmbeddedRuntime_SignsInnerFrameworkBeforeAppAndVerifies() throws {
         let result = try runSigning(failFramework: false)
         XCTAssertEqual(result.status, 0)
-        guard result.calls.count == 3 else { return XCTFail("Expected nested sign, outer sign, then verification: \(result.calls)") }
+        guard result.calls.count == 4 else { return XCTFail("Expected framework, shader, outer sign, then verification: \(result.calls)") }
         XCTAssertTrue(result.calls[0].hasSuffix("/Contents/Frameworks/llama.framework"))
-        XCTAssertTrue(result.calls[1].hasSuffix("/Fixture.app"))
-        XCTAssertTrue(result.calls[2].hasPrefix("--verify --strict --deep"))
+        XCTAssertTrue(result.calls[1].hasSuffix("/Contents/Resources/mlx-swift_Cmlx.bundle"))
+        XCTAssertTrue(result.calls[2].hasSuffix("/Fixture.app"))
+        XCTAssertTrue(result.calls[3].hasPrefix("--verify --strict --deep"))
     }
 
     func testSigning_FrameworkFailure_DoesNotSealOuterApp() throws {
@@ -24,6 +25,10 @@ final class EmbeddedFrameworkSigningTests: XCTestCase {
         let app = directory.appendingPathComponent("Fixture.app")
         let framework = app.appendingPathComponent("Contents/Frameworks/llama.framework")
         try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: app.appendingPathComponent("Contents/Resources/mlx-swift_Cmlx.bundle"),
+            withIntermediateDirectories: true
+        )
         let mock = directory.appendingPathComponent("codesign")
         try """
         #!/bin/sh

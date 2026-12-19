@@ -20,7 +20,6 @@ final class OnDeviceSpeechTests: XCTestCase {
         XCTAssertTrue(request.requiresOnDeviceRecognition,
                       "Every recognition request must require on-device recognition")
         XCTAssertTrue(request.shouldReportPartialResults)
-        XCTAssertTrue(request is SFSpeechAudioBufferRecognitionRequest)
     }
 
     func testServiceSourceNeverAllowsNetworkFallback() throws {

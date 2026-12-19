@@ -38,6 +38,11 @@ if [ -z "${LCT_SIGN_IDENTITY:-}" ]; then
     exit 1
 fi
 
+if [ "$LCT_SIGN_IDENTITY" = "-" ]; then
+    echo "sign-app.sh: ad-hoc signing cannot retain capture permissions" >&2
+    exit 1
+fi
+
 if [ ! -d "$APP" ]; then
     echo "sign-app.sh: error: app bundle not found: $APP" >&2
     exit 1

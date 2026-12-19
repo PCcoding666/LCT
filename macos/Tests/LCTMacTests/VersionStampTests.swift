@@ -80,6 +80,38 @@ final class VersionStampTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: targetURL), before, "plist must not be modified on validation failure")
     }
 
+    func testVersionStamp_MissingPlaceholder_RejectsWithoutPartialUpdate() throws {
+        let url = try makeTempPlistCopy()
+        let data = try String(contentsOf: url, encoding: .utf8)
+            .replacingOccurrences(of: "__LCT_BUILD__", with: "17")
+        try data.write(to: url, atomically: true, encoding: .utf8)
+        let result = try runStampScript(on: url, environment: ["RELEASE_VERSION": "1.2.3"])
+        XCTAssertNotEqual(result.exitStatus, 0)
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), data)
+    }
+
+    func testVersionStamp_MultilineAndExtraArguments_RejectsWithoutWriting() throws {
+        for (version, extra) in [("1.2.3\n4.5.6", []), ("1.2.3", ["unexpected"])] {
+            let url = try makeTempPlistCopy()
+            let before = try Data(contentsOf: url)
+            let result = try runStampScript(on: url, environment: ["RELEASE_VERSION": version], extra: extra)
+            XCTAssertNotEqual(result.exitStatus, 0)
+            XCTAssertEqual(try Data(contentsOf: url), before)
+        }
+    }
+
+    func testVersionStamp_UnrelatedKeys_PreservesLiteralValues() throws {
+        let url = try makeTempPlistCopy()
+        let note = "__LCT_VERSION__ and __LCT_BUILD__"
+        let data = try String(contentsOf: url, encoding: .utf8)
+            .replacingOccurrences(of: "</dict>", with: "<key>Note</key><string>\(note)</string></dict>")
+        try data.write(to: url, atomically: true, encoding: .utf8)
+        let result = try runStampScript(on: url, environment: ["RELEASE_VERSION": "1.2.3"])
+        XCTAssertEqual(result.exitStatus, 0)
+        let values = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil)
+        XCTAssertEqual((values as? [String: Any])?["Note"] as? String, note)
+    }
+
     private func makeTempPlistCopy() throws -> URL {
         let plistURL = packageDir.appendingPathComponent("LCTMac/Info.plist")
         let workURL = FileManager.default.temporaryDirectory
@@ -91,11 +123,11 @@ final class VersionStampTests: XCTestCase {
         return targetURL
     }
 
-    private func runStampScript(on targetURL: URL, environment: [String: String]) throws -> (exitStatus: Int32, stderr: String) {
+    private func runStampScript(on targetURL: URL, environment: [String: String], extra: [String] = []) throws -> (exitStatus: Int32, stderr: String) {
         let scriptURL = packageDir.appendingPathComponent("Scripts/version-stamp.sh")
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = [scriptURL.path, targetURL.path]
+        process.arguments = [scriptURL.path, targetURL.path] + extra
         var mergedEnvironment = ProcessInfo.processInfo.environment
         for (key, value) in environment {
             mergedEnvironment[key] = value

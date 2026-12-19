@@ -1,43 +1,42 @@
 #!/bin/sh
-# Stamp version placeholders in an Info.plist with the release version and build number.
-#
-# Usage: version-stamp.sh <path/to/Info.plist>
-#
-# Version source: RELEASE_VERSION env var if set, otherwise the manually
-# maintained VERSION file at the package root.
-# Build number:   BUILD_NUMBER env var (must be an integer, defaults to 0).
 set -eu
-
-PLIST="${1:?usage: version-stamp.sh <path/to/Info.plist>}"
-
-if [ ! -f "$PLIST" ]; then
-    echo "error: Info.plist not found: $PLIST" >&2
+if [ "$#" -ne 1 ]; then
+    echo "usage: version-stamp.sh <Info.plist>" >&2
     exit 1
 fi
+exec /usr/bin/python3 - "$1" "$(dirname "$0")/../VERSION" <<'PY'
+import os
+from pathlib import Path
+import plistlib
+import re
+import stat
+import sys
+import tempfile
 
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-PACKAGE_DIR=$(dirname "$SCRIPT_DIR")
+target, default = map(Path, sys.argv[1:])
+if target.is_symlink() or not target.is_file():
+    sys.exit("Expected a regular Info.plist")
+version = os.getenv("RELEASE_VERSION") or default.read_text(encoding="ascii").removesuffix("\n")
+build = os.getenv("BUILD_NUMBER") or "0"
+if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+    sys.exit("Expected an x.y.z release version")
+if not re.fullmatch(r"[0-9]+", build):
+    sys.exit("Expected a decimal build number")
 
-if [ -n "${RELEASE_VERSION:-}" ]; then
-    VERSION=$RELEASE_VERSION
-else
-    VERSION=$(tr -d '[:space:]' < "$PACKAGE_DIR/VERSION")
-fi
-
-if ! printf '%s\n' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-    echo "error: version must be strict x.y.z semver, got '$VERSION'" >&2
-    exit 1
-fi
-
-BUILD_NUMBER="${BUILD_NUMBER:-0}"
-case "$BUILD_NUMBER" in
-    ''|*[!0-9]*)
-        echo "error: BUILD_NUMBER must be an integer, got '$BUILD_NUMBER'" >&2
-        exit 1
-        ;;
-esac
-
-sed -i '' \
-    -e "s/__LCT_VERSION__/$VERSION/" \
-    -e "s/__LCT_BUILD__/$BUILD_NUMBER/" \
-    "$PLIST"
+original = target.read_bytes()
+values = plistlib.loads(original)
+if (values.get("CFBundleShortVersionString"), values.get("CFBundleVersion")) != ("__LCT_VERSION__", "__LCT_BUILD__"):
+    sys.exit("Expected both version placeholders in an unstamped plist")
+values.update(CFBundleShortVersionString=version, CFBundleVersion=build)
+fmt = plistlib.FMT_BINARY if original.startswith(b"bplist") else plistlib.FMT_XML
+data = plistlib.dumps(values, fmt=fmt, sort_keys=False)
+with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
+    tmp = Path(stream.name)
+    try:
+        stream.write(data)
+        stream.close()
+        tmp.chmod(stat.S_IMODE(target.stat().st_mode))
+        os.replace(tmp, target)
+    finally:
+        tmp.unlink(missing_ok=True)
+PY
