@@ -21,13 +21,19 @@ let package = Package(
         .package(url: "https://github.com/ml-explore/mlx-swift", exact: "0.31.4"),
     ],
     targets: [
+        .binaryTarget(
+            name: "LlamaFramework",
+            url: "https://github.com/ggml-org/llama.cpp/releases/download/b11960/llama-b11960-xcframework.zip",
+            checksum: "feba05e0b7cb5e682ae3354abb455bf9723ae2cc95c69e24d073264e6a34d759"
+        ),
         .executableTarget(
             name: "LCTMac",
             dependencies: [
                 .product(name: "SQLite", package: "SQLite.swift"),
                 .product(name: "Qwen3ASR", package: "speech-swift"),
                 .product(name: "SpeechVAD", package: "speech-swift"),
-                .product(name: "AudioCommon", package: "speech-swift")
+                .product(name: "AudioCommon", package: "speech-swift"),
+                "LlamaFramework"
             ],
             path: "LCTMac",
             exclude: ["LCTMac.entitlements", "Info.plist", "Resources"],
@@ -36,7 +42,9 @@ let package = Package(
                     "-Xlinker", "-sectcreate",
                     "-Xlinker", "__TEXT",
                     "-Xlinker", "__info_plist",
-                    "-Xlinker", "LCTMac/Info.plist"
+                    "-Xlinker", "LCTMac/Info.plist",
+                    "-Xlinker", "-rpath",
+                    "-Xlinker", "@executable_path/../Frameworks"
                 ])
             ]
         ),

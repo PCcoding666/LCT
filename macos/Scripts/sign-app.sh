@@ -63,7 +63,7 @@ fi
 
 # Sign nested code bundles (e.g. the MLX Metal shader bundle) before the
 # outer app seal; the outer signature does not re-sign nested code.
-for NESTED in "$APP/Contents/Resources/"*.bundle; do
+for NESTED in "$APP/Contents/Frameworks/"*.framework "$APP/Contents/Resources/"*.bundle; do
     [ -d "$NESTED" ] || continue
     if ! codesign --force \
         --sign "$LCT_SIGN_IDENTITY" \

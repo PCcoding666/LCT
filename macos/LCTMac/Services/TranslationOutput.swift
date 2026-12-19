@@ -1,8 +1,8 @@
 import Foundation
 
-/// Parses the content field of one Ollama reply. A caption can be revised when
+/// Parses the content field of one model reply. A caption can be revised when
 /// the model emits a stray closing tag between a first answer and a second one.
-struct OllamaTranslationOutput {
+struct TranslationOutput {
     private static let markers = ["<think>", "</think>", "[thinking]", "[/thinking]"]
 
     private(set) var text = ""
