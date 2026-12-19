@@ -3,6 +3,29 @@ import XCTest
 
 @MainActor
 final class TranslationEngineQueueTests: XCTestCase {
+    func testEmbeddedTranslation_EachTurnSpecifiesTargetAndExcludesOtherLanguages() {
+        var settings = AppSettings()
+        settings.targetLanguage = .chinese
+        settings.maxContextEntries = 1
+        let context = [
+            TranslationEntry(sourceText: "Old", translatedText: "旧", targetLanguage: "Chinese"),
+            TranslationEntry(sourceText: "March", translatedText: "三月", targetLanguage: "Chinese"),
+            TranslationEntry(sourceText: "April", translatedText: "Avril", targetLanguage: "French")
+        ]
+        let messages = EmbeddedTranslationService.messages(for: "At age 52.", context: context, settings: settings)
+        XCTAssertEqual(messages.map(\.role), ["system", "user", "assistant", "user"])
+        XCTAssertEqual(messages[2].content, "三月")
+        for message in messages where message.role == "user" {
+            XCTAssertTrue(message.content.contains("Chinese"))
+            XCTAssertFalse(message.content.contains("🔤"))
+        }
+        XCTAssertTrue(messages.last?.content.hasSuffix("At age 52.") == true)
+        settings.contextAware = false
+        settings.customPrompt = "Use {TARGET_LANGUAGE} with our glossary"
+        let custom = EmbeddedTranslationService.messages(for: "hello", context: context, settings: settings)
+        XCTAssertEqual(custom.map(\.content), ["Use Chinese with our glossary", "🔤 hello 🔤"])
+    }
+
     func testEmbeddedTranslation_SplitMarkersAndRevisions_PublishesWholeCaption() async throws {
         let chunks = AsyncThrowingStream<String, Error> { continuation in
             for part in ["🔤First", "</thi", "nk>", "更", "新", "🔤", " <"] { continuation.yield(part) }

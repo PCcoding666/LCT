@@ -19,6 +19,7 @@ cp -R "$BIN_PATH/mlx-swift_Cmlx.bundle" "$APP/Contents/Resources/mlx-swift_Cmlx.
 cp LCTMac/Info.plist "$APP/Contents/Info.plist"
 cp LCTMac/Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp -R LCTMac/Resources/Licenses "$APP/Contents/Resources/Licenses"
+cp ../LICENSE "$APP/Contents/Resources/Licenses/LCT-Apache-2.0.txt"
 
 # b11960's XCFramework contains a dynamic macOS framework. SwiftPM links it,
 # but this hand-built .app must embed it explicitly rather than use .build paths.

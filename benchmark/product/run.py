@@ -76,7 +76,7 @@ def command(*args, **kwargs):
 
 
 def build(revision, scratch):
-    tree = subprocess.check_output(["git", "archive", revision, "macos"], cwd=ROOT)
+    tree = subprocess.check_output(["git", "archive", revision, "macos", "LICENSE"], cwd=ROOT)
     command("tar", "-xf", "-", "-C", scratch, input=tree)
     package = scratch / "macos"
     files = package / "LCTMac"

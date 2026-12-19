@@ -128,19 +128,35 @@ final class EmbeddedTranslationService: ObservableObject, TranslationEngine {
         translating = true
         defer { translating = false }
         let start = ContinuousClock.now
-        var messages = [LocalTranslationMessage(role: "system", content: settings.translationPrompt)]
-        if settings.contextAware {
-            // Bound history so a long session cannot grow the model context indefinitely.
-            for entry in context.suffix(max(0, settings.maxContextEntries)) {
-                messages.append(.init(role: "user", content: entry.sourceText))
-                messages.append(.init(role: "assistant", content: entry.translatedText))
-            }
-        }
-        messages.append(.init(role: "user", content: "🔤 \(text) 🔤"))
+        let messages = Self.messages(for: text, context: context, settings: settings)
         let stream = runtime.stream(messages: messages, temperature: Float(settings.ollamaTemperature))
         try await Self.publish(stream, onUpdate: onUpdate)
         let duration = start.duration(to: .now).components
         return Int(duration.seconds * 1_000 + duration.attoseconds / 1_000_000_000_000_000)
+    }
+
+    static func messages(for text: String, context: [TranslationEntry], settings: AppSettings) -> [LocalTranslationMessage] {
+        let target = settings.targetLanguage.displayName
+        let custom = !settings.customPrompt.isEmpty
+        let system = custom ? settings.translationPrompt : "You are a helpful assistant."
+        // Short fragments can otherwise be continued in the source language.
+        // Use the same translation request for examples and the current turn.
+        func request(_ source: String) -> LocalTranslationMessage {
+            let content = custom ? "🔤 \(source) 🔤" :
+                "Translate the following sentence into \(target). Output only the translation.\n\(source)"
+            return .init(role: "user", content: content)
+        }
+
+        var messages = [LocalTranslationMessage(role: "system", content: system)]
+        if settings.contextAware {
+            let examples = context.filter { $0.targetLanguage == target && !$0.translatedText.isEmpty }
+            for entry in examples.suffix(max(0, settings.maxContextEntries)) {
+                messages.append(request(entry.sourceText))
+                messages.append(.init(role: "assistant", content: entry.translatedText))
+            }
+        }
+        messages.append(request(text))
+        return messages
     }
 
     static func publish(_ stream: AsyncThrowingStream<String, Error>,

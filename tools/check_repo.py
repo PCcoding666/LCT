@@ -70,7 +70,7 @@ def check_release(app):
             or not re.fullmatch(r"[0-9]+", info["CFBundleVersion"])):
         sys.exit("Unexpected bundle identity or version")
     for rel in ("MacOS/LCTMac", "Frameworks/llama.framework/llama", "Resources/Licenses/llama.cpp-MIT.txt",
-                "Resources/Licenses/Qwen2.5-Apache-2.0.txt", "Resources/Licenses/THIRD-PARTY-NOTICES.txt"):
+                "Resources/Licenses/LCT-Apache-2.0.txt", "Resources/Licenses/Qwen2.5-Apache-2.0.txt", "Resources/Licenses/THIRD-PARTY-NOTICES.txt"):
         if not (contents / rel).is_file():
             sys.exit(f"Missing release resource {rel}")
     if not any((contents / "Resources/mlx-swift_Cmlx.bundle").rglob("*.metallib")):

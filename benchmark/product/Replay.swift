@@ -13,6 +13,8 @@ private final class FileTap: SystemAudioTapping, @unchecked Sendable {
 private struct Sample: Encodable {
     var started = false
     var complete = false
+    var beforeStop = [String]()
+    var afterStop = [String]()
     var startMs: Int?
     var loadMs: Int?
     var firstSourceMs: Int?
@@ -134,11 +136,13 @@ enum ProductReplay {
             }
             try await clock.sleep(until: origin.advanced(by: .milliseconds((tick + 1) * 20)))
         }
+        sample.beforeStop = vm.segments.map { $0.state.rawValue }
         await vm.stop()
+        sample.afterStop = vm.segments.map { $0.state.rawValue }
         sample.source = vm.segments.map(\.sourceText).joined(separator: " ")
         sample.translated = vm.segments.map(\.translatedText).joined(separator: " ")
         sample.complete = !vm.segments.isEmpty && vm.segments.allSatisfy {
-            $0.state == .translated && !$0.translatedText.isEmpty
+            $0.state == .translated && $0.translatedText.range(of: "[一-鿿]", options: .regularExpression) != nil
         }
         if !sample.complete { sample.failure = sample.source.isEmpty ? "speech" : "translation" }
     }
