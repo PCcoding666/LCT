@@ -22,6 +22,12 @@ For actual playback, silence other applications first. This mode captures all sy
 python3 benchmark/product/run.py --ref HEAD --repeat 1 --live --out /tmp/lct-live.json
 ```
 
+## Published run
+
+The [aggregate snapshot](results.json) covers 42 launches on a shared M2 Pro. The connected translator changed from Qwen3.5 4B to Qwen2.5 1.5B. Timing includes differences in model size, system load and caching. It cannot isolate the cost of Ollama alone. Development builds overlapped some trials. The runner was interrupted after 41 launches. Their saved counts and timings were checked against the individual outputs before resuming just the missing trial with the same signed build and PCM input.
+
+The short clips fit within the five visible cards. The second speaker produced more than five captions and exposed a counting error in an early run. That score was discarded. The runner now reads the full session used for export and checks the visible cards for unfinished translations. The separate playback and second-speaker measurements are excluded from the 42-run aggregate.
+
 ## Measurement
 
 - The runner replaces the entry point only in each disposable checkout, builds the signed release configuration and starts the bundle through LaunchServices. All runs use Qwen3-ASR, English to Chinese, translation temperature zero, system input only and history off. This controls sampling separately from user preferences. Production initialization, onboarding and permission dialogs are outside the file benchmark.

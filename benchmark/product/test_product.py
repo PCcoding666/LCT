@@ -85,3 +85,14 @@ class ProductTests(unittest.TestCase):
         self.assertIn("0/1", md)
         self.assertIn("—", md)
         self.assertNotIn("None", md)
+
+    def test_published_table_matches_pinned_measurements(self):
+        import hashlib
+        import json
+        from run import HERE, ROOT, NEWS
+        from scorecard import table
+        published = json.loads((HERE / "results.json").read_text())
+        self.assertEqual(published["fixture"], NEWS["sha256"])
+        self.assertEqual(published["cases"], hashlib.sha256((HERE / published["suite"]).read_bytes()).hexdigest())
+        self.assertNotIn("rows", published)
+        self.assertIn(table(published), (ROOT / "README.md").read_text())
