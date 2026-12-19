@@ -166,8 +166,8 @@ struct WelcomeView: View {
     }
 
     private func requestSpeechPermission() {
-        SFSpeechRecognizer.requestAuthorization { status in
-            Task { @MainActor in hasSpeechRecognitionPermission = status == .authorized }
+        Task {
+            hasSpeechRecognitionPermission = await SpeechAuthorization.request() == .authorized
         }
     }
 
