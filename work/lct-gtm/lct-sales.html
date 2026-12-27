@@ -1,0 +1,135 @@
+<div id="lct-sales" lang="zh-CN" role="group" aria-labelledby="lct-sales-title">
+  <style>
+    #lct-sales { display: grid; gap: 14px; container-type: inline-size; }
+    #lct-sales .lct-head { padding-inline-end: 86px; }
+    #lct-sales .lct-prices { max-width: 126px; margin-inline-start: auto; }
+    #lct-sales .lct-figure { font-weight: 500; font-size: 1.1em; }
+    #lct-sales .lct-line { display: block; }
+    @container (max-width: 430px) {
+      #lct-sales .lct-unit { display: block; }
+      #lct-sales .lct-prices { max-width: 94px; }
+    }
+    @container (max-width: 352px) {
+      #lct-sales .lct-long { display: none; }
+      #lct-sales .lct-figure { display: block; font-size: 1em; }
+    }
+  </style>
+  <div class="lct-head">
+    <h2 id="lct-sales-title">首年销售额倒推</h2>
+    <div class="text-small text-muted">人民币 · 各路线单独测算 · 未扣成本、退款和税费</div>
+  </div>
+  <label class="form-label" for="lct-goal">首年目标　<output class="tabular-nums" id="lct-target" for="lct-goal">¥120,000</output>
+    <input class="form-range" type="range" min="1" max="120" step="1" value="12" id="lct-goal">
+  </label>
+  <div class="viz-controls">
+    <label class="form-label">个人激活后购买率
+      <select class="form-select" id="lct-conversion">
+        <option value="2">2%</option>
+        <option value="5" selected>5%</option>
+        <option value="10">10%</option>
+        <option value="15">15%</option>
+        <option value="25">25%</option>
+      </select>
+    </label>
+    <label class="form-label">团队和企业商机成交率
+      <select class="form-select" id="lct-close">
+        <option value="5">5%</option>
+        <option value="10">10%</option>
+        <option value="20" selected>20%</option>
+        <option value="30">30%</option>
+        <option value="50">50%</option>
+      </select>
+    </label>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm" aria-label="按不同报价和转化率估算各路线首年所需订单和客源">
+      <thead><tr><th scope="col">路线</th><th scope="col" class="text-end">试报价<span class="lct-unit">（元）</span></th><th scope="col" class="text-end">成交</th><th scope="col" class="text-end">客源</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">通用个人<span class="lct-line text-small text-muted">版本买断</span></th>
+          <td><div class="lct-prices"><select class="form-select" id="lct-basic" aria-label="通用版每人买断价">
+            <option value="68">68</option><option value="98">98</option><option value="128" selected>128</option><option value="168">168</option>
+          </select></div></td>
+          <td class="text-end"><span class="lct-figure" id="lct-basic-sales"></span><span class="text-small"> 人</span></td>
+          <td class="text-end"><span class="lct-figure" id="lct-basic-reach"></span><span class="lct-line text-small text-muted">激活<span class="lct-long">用户</span></span></td>
+        </tr>
+        <tr>
+          <th scope="row">专业个人<span class="lct-line text-small text-muted">版本买断</span></th>
+          <td><div class="lct-prices"><select class="form-select" id="lct-pro" aria-label="专业版每人买断价">
+            <option value="168">168</option><option value="198">198</option><option value="298" selected>298</option><option value="398">398</option><option value="498">498</option>
+          </select></div></td>
+          <td class="text-end"><span class="lct-figure" id="lct-pro-sales"></span><span class="text-small"> 人</span></td>
+          <td class="text-end"><span class="lct-figure" id="lct-pro-reach"></span><span class="lct-line text-small text-muted">激活<span class="lct-long">用户</span></span></td>
+        </tr>
+        <tr>
+          <th scope="row">团队年费<span class="lct-line text-small text-muted">10 席</span></th>
+          <td><div class="lct-prices"><select class="form-select" id="lct-team" aria-label="每个团队十席年费">
+            <option value="1980">1,980</option><option value="2980">2,980</option><option value="3980" selected>3,980</option><option value="5980">5,980</option><option value="9980">9,980</option>
+          </select></div></td>
+          <td class="text-end"><span class="lct-figure" id="lct-team-sales"></span><span class="text-small"> 组</span></td>
+          <td class="text-end"><span class="lct-figure" id="lct-team-reach"></span><span class="lct-line text-small text-muted"><span class="lct-long">有效</span>商机</span></td>
+        </tr>
+        <tr>
+          <th scope="row">企业服务<span class="lct-line text-small text-muted">首年合同</span></th>
+          <td><div class="lct-prices"><select class="form-select" id="lct-enterprise" aria-label="企业首年合同金额">
+            <option value="10000">1万</option><option value="20000">2万</option><option value="30000" selected>3万</option><option value="50000">5万</option><option value="100000">10万</option>
+          </select></div></td>
+          <td class="text-end"><span class="lct-figure" id="lct-enterprise-sales"></span><span class="text-small"> 家</span></td>
+          <td class="text-end"><span class="lct-figure" id="lct-enterprise-reach"></span><span class="lct-line text-small text-muted"><span class="lct-long">有效</span>商机</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="text-small text-muted">激活用户指独立用过双语字幕的人。有效商机指已确认需求、预算和决策人的组织。价格与转化率均为假设。</div>
+  <div class="sr-only" aria-live="polite" id="lct-live"></div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById("lct-sales");
+  const el = key => root.querySelector("#lct-" + key);
+  const routes = ["basic","pro","team","enterprise"];
+  const labels = ["通用个人","专业个人","团队年费","企业服务"];
+  const fields = ["goal","conversion","close",...routes];
+  const num = key => Number(el(key).value);
+  const fmt = value => value.toLocaleString("zh-CN");
+  const snapshot = () => Object.fromEntries(fields.map(k => [k,num(k)]));
+  const defaults = snapshot();
+  function show() {
+    const goal = num("goal") * 10000;
+    el("target").textContent = "¥" + fmt(goal);
+    el("goal").setAttribute("aria-valuetext",fmt(goal) + " 元");
+    const readings = routes.map((k,i) => {
+      const orders = Math.ceil(goal / num(k));
+      const people = Math.ceil(orders * 100 / num(i < 2 ? "conversion" : "close"));
+      el(k+"-sales").textContent = fmt(orders);
+      el(k+"-reach").textContent = fmt(people);
+      return labels[i]+"需成交"+orders+"单，需"+people+(i<2?"位激活用户":"个有效商机");
+    });
+    el("live").textContent = readings.join("。");
+  }
+  function restore(state) {
+    const data = state?.modelContent?.lctFirstYearCNY;
+    fields.forEach(k => {
+      const field = el(k);
+      const candidate = data?.[k];
+      const valid = k === "goal"
+        ? Number.isInteger(candidate) && candidate >= 1 && candidate <= 120
+        : Array.from(field.options).some(option => Number(option.value) === candidate);
+      field.value = String(valid ? candidate : defaults[k]);
+    });
+    show();
+  }
+  root.addEventListener("input", show);
+  root.addEventListener("change", () => {
+    show();
+    if (window.openai?.setWidgetState) {
+      window.openai.setWidgetState({ modelContent: { lctFirstYearCNY: snapshot(), goalUnit:"万元", rateUnit:"%" }, privateContent:null }).catch(() => {});
+    }
+  });
+  window.addEventListener("openai:set_globals", event => {
+    const globals = event.detail?.globals;
+    if (globals && "widgetState" in globals) restore(globals.widgetState);
+  });
+  restore(window.openai?.widgetState);
+})();
+</script>

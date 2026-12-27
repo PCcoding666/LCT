@@ -8,7 +8,7 @@ LiveCaptions Translator (LCT) 是一款 macOS 原生实时字幕与 AI 翻译工
 - **毛玻璃悬浮窗 (Glassmorphism HUD)**：沉浸式窄边框字幕条，采用 `.ultraThinMaterial` 毛玻璃材质，与系统无缝融合。
 - **渐进式交互 (Progressive Disclosure)**：悬停时优雅淡入控制栏，移开后恢复纯净阅读体验。
 - **双路流式翻译管道 (Translation Pipeline)**：独创的 `CaptionSegmenter` 文本切分器，实现本地 ASR “边听边修补” 与后台 “单次提问双重输出（原句去噪改写 + 目标语言翻译）” 完美结合。
-- **全面本地化支持**：直接对接本地 Ollama 服务（默认推荐模型 `qwen3.5:4b-mlx`），让你的数据不出本机，保证极致的隐私和离线可用性。
+- **全面本地化支持**：直接对接本地 Ollama 服务（默认推荐模型 `qwen3.5:4b-mlx`），使用本地模型时在 Mac 上翻译。若主动开启远端 Ollama，待翻译文本和适用的上下文会发送到指定服务。
 - **构建与发布**：PR 和主线提交自动构建并运行测试；签名、公证和 DMG 上传通过单独的手动工作流执行，合并不会自动发布。
 
 ## 📁 本地代码架构 (Architecture)

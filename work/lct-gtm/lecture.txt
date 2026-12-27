@@ -1,0 +1,1 @@
+Why does the second answer arrive so much faster? Imagine reading a book, then answering a question on the last page. For the next question, you could read the whole book again. Or you could keep notes as you go. A cache works a bit like those notes. It saves time, but it also takes up memory.

@@ -1,216 +1,50 @@
-# LCT macOS 快速开始指南
+# 在 Mac 上用 LCT 看第一段双语字幕
 
-**5 分钟快速上手 LiveCaptions Translator**
+本指南适用于带 Ollama 翻译功能的 macOS 直装版。第一次建议播放一小段有权使用的英文讲座，确认字幕、翻译和停止采集都正常，再用于会议。
 
----
+## 安装前
 
-## 📦 安装（只需 3 步）
+- 需要 macOS 15 或更新版本。建议使用 Apple 芯片的 Mac。想同时识别系统声音和麦克风，建议使用 macOS 26 或更新版本和支持双路识别的引擎。
+- 准备可用的 Ollama 服务和翻译模型。本机安装时，模型需要下载一次。默认配置中的 `qwen3.5:4b-mlx` 约为 3.97 GB，向导会根据机器推荐模型。识别语言资源可能也需要下载。
+- 要看视频或听远端发言，开启系统音频。只有需要识别自己说话时才开启麦克风。按系统提示确认相关权限。
 
-### 1️⃣ 下载 LCT
-从 [Releases](https://github.com/your-repo/LCT/releases) 下载最新的 `.dmg` 文件
+## 从哪里下载
 
-### 2️⃣ 安装应用
-- 双击 `.dmg` 文件
-- 拖拽 LCT 到"应用程序"文件夹
-- 从启动台打开 LCT
+先看 [LCT 发布页](https://github.com/PCcoding666/LCT/releases)。找到明确标注 macOS 的版本，下载其附件中的 `.dmg` 文件并将其中的 LCTMac 应用拖入“应用程序”。
 
-### 3️⃣ 首次设置
-应用会自动引导你完成：
-- ✅ 授予必要权限（麦克风、语音识别；捕获系统音频无需权限）
-- ✅ 安装 Ollama（AI 翻译引擎）
-- ✅ 下载默认 AI 模型（qwen3.5:4b-mlx，约 2.5GB）
+**如果只看到 Windows 的 .exe 或源码包，说明该条发布没有 Mac 安装包。** 可以检查其他发布条目。没有可用 DMG 时，请等待 Mac 版发布。能自行构建的开发者可按 [开发指南](README.md) 操作。
 
-💡 **提示**：整个过程需要 5-10 分钟，取决于网络速度
+## 首次打开
 
----
+1. 在欢迎向导中查看 **Microphone**、**Speech Recognition** 和 **System Audio**。只听电脑里的声音时，确认系统音频授权。部分配置还会请求“屏幕与系统音频录制”权限。
+2. 如果看到 **Ollama Required**，点 **Download Ollama**，完成[本机安装](https://ollama.com/download/mac)并打开 Ollama，回到 LCT 点 **Check Again**。
+3. 选择已安装的模型，或根据向导下载一个推荐模型。**Skip for Now** 只能跳过设置。当前版本在点 Start 时仍会检查 Ollama 服务和模型。
+4. 进入设置（⌘,），按下表选择音源和语言，然后保存。
 
-## 🚀 基本使用
+| 在哪里 | 选什么 |
+|---|---|
+| Audio Capture | 开启 Capture System Audio，关闭 Capture Microphone |
+| Speech Recognition → Engine | 先保留 Apple。可选的 Qwen3-ASR 负责识别语音，翻译另需 Ollama |
+| Language → System Audio Language | English (US) 或与材料相符的语言 |
+| Language → Target Language | Chinese |
 
-### 开始翻译
-1. 点击左上角的 **"Start"** 按钮（或按 `⌘ + Space`）
-2. 开始播放音频或说话
-3. 字幕和翻译会实时显示
+## 试一次
 
-### 停止翻译
-- 再次点击 **"Stop"** 按钮（或按 `⌘ + Space`）
+点击 **Start** 并播放一段有人声的英语内容。听到声音后，检查原文和中文译文是否出现。按 ⌘O 切换悬浮窗，拖动到合适位置。结束后点击 **Stop**，确认字幕不再更新。
 
-### 查看悬浮窗口
-- 悬浮窗口会自动显示在屏幕上方
-- 可以拖动到任意位置
-- 按 `⌘ + O` 可以切换显示/隐藏
+- **听讲座**时想留下原文和译文，可在下一次开始前选择 File → Export as Markdown（⌘E），或导出文本、SRT。SRT 时间是估算值。
+- **开客户会**前请先确认有权处理会议声音。只听远端时保持麦克风关闭。数字、日期和承诺条件请结合原句向对方确认。
+- **本地历史默认关闭**。想跨会话保留字幕，可在 Advanced → History 开启 Keep Translation History。关闭后停止新增记录，旧记录仍保留。
+- 需要本地处理时，使用本机 Ollama 和本地模型，保持 Allow Remote Ollama 关闭。选择远端服务会把待翻译文本及适用的上下文发给该服务。
 
-### 复制翻译
-- 点击翻译文本旁的复制按钮
-- 或按 `⌘ + ⇧ + C`
+## 卡在哪一步？
 
----
+| 现象 | 先试这一步 |
+|---|---|
+| 点 Start 后回到待机 | 查看主窗口提示。确认 Ollama 已运行，Translation Model 选中了已安装的模型 |
+| 电脑在放视频，字幕不动 | 确认已开启系统音频、视频有语音，并在系统设置的“隐私与安全性”中检查对应权限 |
+| 语言旁出现警告 | 检查所选语言是否有可用的本机语音资源，按提示安装或改用可用语言 |
+| 有原文，没译文 | 检查目标语言、Ollama 连接和模型加载状态。需要时在 Translation Model 刷新模型列表 |
+| 不见悬浮窗 | 在 LCT 中按 ⌘O。还可以用 ⌘P 暂停或继续，用 ⇧⌘C 复制翻译 |
 
-## ⚙️ 常用设置
-
-### 打开设置
-- 点击主窗口的 **"设置"** 按钮
-- 或按 `⌘ + ,`
-
-### 必改设置
-
-#### 1. 选择识别语言
-```
-设置 > Speech Recognition > Source Language
-```
-选择你要识别的语音语言（如"中文"识别中文讲话）
-
-#### 2. 选择翻译语言
-```
-设置 > Translation > Target Language
-```
-选择要翻译成的语言（如"English"翻译成英文）
-
-#### 3. 调整悬浮窗口
-```
-设置 > Display > Overlay Opacity
-```
-调整悬浮窗口的透明度（0.7-0.9 比较合适）
-
----
-
-## 🎯 使用场景
-
-### 场景 1：翻译在线会议
-1. **设置**：
-   - ✅ 启用"Capture System Audio"（捕获会议音频）
-   - ✅ 源语言设为会议使用的语言
-   - ✅ 目标语言设为你想翻译成的语言
-
-2. **使用**：
-   - 进入会议前点击"Start"
-   - 悬浮窗口会显示实时翻译
-   - 可以把悬浮窗口放在会议窗口旁边
-
-### 场景 2：翻译视频内容
-1. **设置**：
-   - ✅ 启用"Capture System Audio"
-   - ✅ 选择视频的语言作为源语言
-
-2. **使用**：
-   - 播放视频前点击"Start"
-   - 字幕会自动出现
-
-### 场景 3：翻译自己的讲话
-1. **设置**：
-   - ✅ 启用"Capture Microphone"
-   - ✅ 禁用"Capture System Audio"（避免干扰）
-   - ✅ 源语言设为你说话的语言
-
-2. **使用**：
-   - 点击"Start"后开始说话
-   - 可以用于练习外语或准备演讲
-
----
-
-## 🔑 快捷键
-
-| 快捷键 | 功能 |
-|--------|------|
-| `⌘ + Space` | 开始/停止 |
-| `⌘ + P` | 暂停/继续 |
-| `⌘ + O` | 显示/隐藏悬浮窗口 |
-| `⌘ + ⇧ + C` | 复制翻译 |
-| `⌘ + ⇧ + H` | 查看历史记录 |
-| `⌘ + ,` | 打开设置 |
-
----
-
-## ❓ 常见问题
-
-### Q: 为什么没有声音被识别？
-**A**: 检查：
-- ✅ 是否点击了"Start"按钮
-- ✅ 音频电平指示器是否有波动
-- ✅ 是否选择了正确的源语言
-- ✅ 是否授予了相应权限
-
-### Q: 识别了但没有翻译？
-**A**: 检查：
-- ✅ Ollama 是否在运行：打开终端运行 `ollama serve`
-- ✅ AI 模型是否已下载：运行 `ollama list`
-- ✅ 查看主窗口是否有错误提示
-
-### Q: 翻译速度太慢？
-**A**: 优化：
-- 使用更小的模型（如 `gemma2:2b`）
-- 在设置中降低"Max Context Entries"
-- 降低 Temperature 到 0.2
-
-### Q: 悬浮窗口不见了？
-**A**: 按 `⌘ + O` 重新显示
-
----
-
-## 🎨 推荐设置
-
-### 日常会议翻译
-```
-✅ Capture System Audio: ON
-❌ Capture Microphone: OFF
-📝 Source Language: English (US)
-🌍 Target Language: Chinese
-🎯 Context-Aware: ON
-⚡ Temperature: 0.3
-```
-
-### 视频字幕翻译
-```
-✅ Capture System Audio: ON
-❌ Capture Microphone: OFF
-📺 Overlay Window: ON
-🔍 Show Latency: OFF（避免干扰）
-```
-
-### 语言学习助手
-```
-✅ Capture Microphone: ON
-✅ Capture System Audio: ON
-📚 Max Context Entries: 7
-💾 保留历史记录用于复习
-```
-
----
-
-## 🔧 故障排除
-
-### 重启 Ollama
-```bash
-# 停止
-killall ollama
-
-# 启动
-ollama serve
-```
-
-### 重新授予权限
-1. 系统设置 > 隐私与安全性
-2. 点击"麦克风"或"语音识别"
-3. 取消勾选 LCT，再重新勾选
-4. 重启 LCT
-
-### 清除缓存
-```bash
-# 清除历史记录
-rm ~/Library/Application\ Support/LCT/history.sqlite
-
-# 重启应用
-```
-
----
-
-## 📚 进一步学习
-
-- 📖 [完整用户文档](USER_GUIDE.md)
-- 🔧 [技术改进计划](IMPROVEMENT_PLAN.md)
-- 🐛 [报告问题](https://github.com/your-repo/LCT/issues)
-
----
-
-**祝你使用愉快！🎉**
-
-有任何问题，欢迎在 GitHub 上提 Issue！
+仍无法解决时，可在 [GitHub Issues](https://github.com/PCcoding666/LCT/issues) 说明 macOS 版本、芯片、内存、音源、识别引擎、翻译模型和已去除敏感内容的错误提示。不要公开客户录音、字幕、密钥或未经检查的日志。

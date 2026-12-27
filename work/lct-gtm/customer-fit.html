@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>LCT · 试用访谈卡</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f0;color:#162e2c;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif}
+main{max-width:1040px;margin:auto;padding:30px 24px}header,nav,.bar,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}header{border-bottom:1px solid #cdd7d1;padding-bottom:15px}small,.sub{color:#546862;font-size:13px}b{font-weight:630}.logo{display:inline-block;border-radius:7px;background:#163f39;color:white;padding:3px 10px;margin-right:10px;font-weight:650;letter-spacing:1px}
+h1{font-size:clamp(23px,3vw,33px);margin:25px 0 4px;letter-spacing:-.4px}p{margin:0 0 10px}button{font:inherit;cursor:pointer;border-radius:8px;padding:7px 15px;border:1px solid #cbd6cd;color:inherit;background:#fff}button:hover{border-color:#1b695a}button[aria-pressed=true]{background:#145446;color:white;border-color:#145446}button:focus-visible,a:focus-visible{outline:3px solid #d48b15;outline-offset:3px}
+nav{justify-content:flex-start;margin:18px 0}nav button{font-size:14px}section{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;align-items:start}
+.box{border:1px solid #d8dfd9;background:white;border-radius:16px;padding:18px 21px}h2{font-size:18px;margin:0 0 8px}.bar{margin-bottom:14px}.bar button{font-size:13px;padding:4px 12px}.bar span{font-size:13px;color:#2f6457}progress{width:100%;display:block;accent-color:#278568;height:6px}
+.line{padding:15px 0;border-bottom:1px solid #e7ebe7}.line:last-child{border:0;padding-bottom:2px}.line small{display:block;margin-top:3px}.answers{display:flex;gap:5px;flex-shrink:0}.answers button{padding:5px 10px;font-size:14px}.answers button[data-a=n][aria-pressed=true]{background:#8a401c;border-color:#8a401c}
+aside{display:grid;gap:14px}.result{background:#123e37;color:#f5fffc;border:0}.result small{color:#b3e2cd;letter-spacing:.6px}.result h2{font-size:23px;margin:6px 0}.result p{color:#f0faf5;font-size:14px}.result .next{padding-top:11px;border-top:1px solid #ffffff38;margin:12px 0 0}a{color:#155c4e;text-underline-offset:3px}.pitch{font-size:14px;white-space:pre-wrap}.foot{margin:18px 0 10px;font-size:13px;color:#53665d}.links{font-size:14px}.links p:last-child{margin:0}summary{cursor:pointer;font-weight:600}details{margin-top:14px}details p{margin:10px 0 2px;font-size:14px}.tag{color:#397360;font-size:12px;margin-right:6px;font-variant-numeric:tabular-nums}#summary{display:block;font-size:13px;overflow-wrap:anywhere;color:#53665d}
+@media(max-width:820px){section{grid-template-columns:1fr}main{padding:20px 15px}.box{padding:16px}aside{gap:12px}header small{font-size:11px}nav{gap:8px}nav button{padding:7px 12px}}@media(max-width:560px){.line{display:block}.answers{margin-top:8px}.answers button{flex:1}header{flex-wrap:wrap}nav button{flex:1;font-size:13px;padding:8px 3px}}
+</style>
+<main>
+<header><div><span class="logo">LCT</span><b>试用访谈卡</b></div><small>仅供内部访谈 · 2026.12.19</small></header>
+<h1>这个人下周还会再用吗？</h1>
+<p class="sub">先问最近发生的事，再谈试用。两组分别判断，空白项保留未知。点击已选答案可取消。</p>
+<nav aria-label="场景"><button id="b" aria-pressed="true">B　英文客户会</button><button id="a" aria-pressed="false">A　无字幕直播</button></nav>
+<section>
+<div class="box">
+<div class="bar"><span id="count"></span><button id="reset">下一位 · 清空两组</button></div>
+<progress max="6" value="0" aria-label="已回答问题"></progress>
+<div id="rows"></div>
+</div>
+<aside>
+<div class="box result" aria-live="polite"><small id="stage"></small><h2 id="decision"></h2><p id="why"></p><p class="next" id="next"></p></div>
+<div class="box"><h2>可以这样邀请</h2><p id="invite" class="pitch"></p><small>招募草稿，仅按社区规则分享。无需提供原始音频或客户信息。</small></div>
+<div class="box links"><h2>去哪里找</h2><div id="sources"></div></div>
+</aside>
+</section>
+<details class="box"><summary>记录这次判断</summary><p id="summary"></p><p>另记匿名编号、渠道、卡住的步骤、首次独立用满 10 分钟、7 天内另一天主动再用满 10 分钟、实付、退款和支持用时。未到观察期填待观察。不要记录客户名、会议内容或联系方式。</p></details>
+<p class="foot">回答仅留在当前页面，刷新后清空。没有提交或发送功能。分组和试报价用于验证假设。只有交付通过验收后才邀请安装和购买。</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const common=['能在自己的 Mac 上试吗？','首批先选 Apple 芯片、至少 16 GB 内存、macOS 26 及以上。确认允许装第三方软件和处理相关声音。'];
+const sets={
+ b:{
+ label:'英文客户会',price:298,
+ qs:[common,
+ ['最近两周有 4 场以上英文客户会吗？','确认他需要当场答复，且想同时看中英文。'],
+ ['最近一次有具体遗漏吗？','只问类型和后果。比如把试点听成全面上线，或事后要发邮件确认数量。'],
+ ['现在的工具仍然解决不了吗？','问上次用了什么。可能是客户控制翻译语言、耳机收不到远端或术语错。'],
+ ['下周有合适的第二场吗？','能约定一个具体使用机会，并且相关参与方允许。'],
+ ['如果实测有帮助，自己能决定购买吗？','先问上次工具谁付的钱，再问个人买断或可自行报销的预算。']],
+ invite:'你最近一次和海外客户确认试点范围、数量或日期，有没有一句需要会后再追问？我在做 Mac 双语字幕，想找 5 位经常开英文客户会的同学，花 15 分钟用两段虚构对话，和你平时的工具比一下。你愿意试试吗？',
+ links:'<p>先请熟悉的出海售前各转介一位最近接手海外项目的同事。</p><p><a href="https://www.presales.org.cn/about">售前青云荟</a> · <a href="https://www.presalescollective.com/communities/singapore">PreSales Collective 新加坡</a></p><p>按岗位找人，再按经历筛选。搜索 “Solutions Engineer” “Mandarin” “APAC” “POC”。</p>',
+ test:'用两段不同的模拟问答轮换对照。只看 15 秒内能否复述对数量、范围和生效条件。'
+ },
+ a:{
+ label:'无字幕直播',price:128,
+ qs:[common,
+ ['最近两周至少看了两场英文直播或在线课吗？','确认要边听边懂，不能等回放。'],
+ ['最近漏掉过一个要点吗？','例如错过操作步骤或问答，必须回看或请教别人。'],
+ ['网页字幕或插件仍然不够用吗？','现场没有字幕轨、用的是独立客户端，或字幕质量无法满足需要。'],
+ ['下周还有一场能试用的内容吗？','确认具体的公开直播、课程或有权使用的演示。'],
+ ['如果确实省去回看，自己能决定购买吗？','问最近为学习工具付过什么钱，再核实预算。']],
+ invite:'你最近看英文直播或网课时，碰到过播放器根本没字幕、插件也翻不了的情况吗？我在做 Mac 双语字幕，想找经常碰到这个问题的人，用一段公开演讲做 10 分钟对照。你下周还会看哪场？',
+ links:'<p>从 <a href="https://linux.do/t/topic/636708">LINUX DO 直播求助</a> 看需求措辞。在 B 站或课程群找最近问过无字幕直播的人。</p><p>搜索 “直播没字幕 怎么翻译 Mac” 或 “网课客户端 实时双语字幕”。</p>',
+ test:'用两段难度相近的公开演讲交叉比较，问能复述几个要点、需要回看几次。'
+ }};
+let key='b', state={a:[],b:[]};
+function build(){
+ for(const k of ['a','b']) $(k).setAttribute('aria-pressed',String(key===k));
+ const s=sets[key];$('invite').textContent=s.invite;$('sources').innerHTML=s.links;
+ $('rows').replaceChildren();
+ s.qs.forEach(([q,desc],i)=>{
+ const row=document.createElement('div');row.className='line';
+ row.innerHTML='<div><b id="q'+i+'"><span class="tag">0'+(i+1)+'</span>'+q+'</b><small>'+desc+'</small></div><div class="answers" role="group" aria-labelledby="q'+i+'"></div>';
+ for(const [v,t] of [['y','是'],['n','否']]){
+ let btn=document.createElement('button');btn.type='button';btn.textContent=t;btn.dataset.a=v;btn.onclick=()=>{const r=state[key];r[i]=r[i]===v?null:v;render()};row.lastElementChild.append(btn);
+ }
+ $('rows').append(row)
+ });render()
+}
+function render(){
+ const r=state[key],s=sets[key],n=r.filter(Boolean).length;
+ document.querySelectorAll('.answers').forEach((g,i)=>{for(const a of g.children)a.setAttribute('aria-pressed',String(r[i]===a.dataset.a))});
+ $('count').textContent='已回答 '+n+' / 6';document.querySelector('progress').value=n;
+ let title,why,next;
+ if(r[0]==='n'){title='暂不安排装机';why='设备不在首批范围，或没有获准使用。';next='只聊经历，必要时用自有设备和公开素材演示。'}
+ else if(r[3]==='n'){title='保留现有方案';why='现有工具已经够用。';next='记下工具名称和最有用的一点，结束本次招募。'}
+ else if(r[1]==='n'||r[2]==='n'){title='只做访谈';why='还没确认高频需求或一次具体损失。';next='询问身边是否有人最近反复遇到类似问题。'}
+ else if(r[4]==='n'){title='等下一次使用机会';why='近期无法观察自然复用。';next='可以做演示，先不计入试用样本。'}
+ else if(n<6){title='先问最近一次';why='还缺 '+(6-n)+' 项信息。暂不判断购买意向。';next=s.qs.find((_,i)=>!r[i])[0]}
+ else if(r[5]==='n'){title='适合测试体验';why='当前没有个人购买决定权或预算。';next='问清实际付款方，单列反馈，不计入个人付费验证。'}
+ else{title='优先约对照测试';why=s.test;next='看到实际效果后，再试报 ¥'+s.price+' 买断当前大版本。愿意试和真的付款分开记。'}
+ $('stage').textContent=s.label+'　/　访谈建议';$('decision').textContent=title;$('why').textContent=why;$('next').textContent=next;
+ $('summary').textContent=[s.label,title,...['设备与许可','频次','具体遗漏','现有缺口','下次机会','个人决策'].map((label,i)=>label+' '+({y:'是',n:'否'}[r[i]]||'未知'))].join('　·　');
+}
+for(const k of ['a','b'])$(k).onclick=()=>{key=k;build()};
+$('reset').onclick=()=>{state={a:[],b:[]};render()};build();
+</script>
+</html>

@@ -13,10 +13,10 @@ LCT (LiveCaptions Translator) 是一款 macOS 实时字幕翻译工具。它可�
 - **实时语音识别**：支持 14 种语言
 - **AI 智能翻译**：支持翻译成 10 种语言
 - **悬浮字幕窗口**：可拖动的半透明字幕
-- **历史记录**：自动保存所有翻译内容
+- **历史记录**：默认关闭，可选择保存在本机
 
 ### 快速开始
-1. **下载安装**：从 Releases 下载 .dmg 文件
+1. **下载安装**：参考[快速指南](QUICK_START.md)检查发布页是否有 Mac 安装包
 2. **首次设置**：授予权限、安装 Ollama、下载 AI 模型
 3. **开始使用**：点击 Start 按钮开始翻译
 
@@ -27,14 +27,14 @@ LCT (LiveCaptions Translator) 是一款 macOS 实时字幕翻译工具。它可�
 - 复制翻译：`⌘ + ⇧ + C`
 
 ### 常用设置
-- **源语言**：设置 > Speech Recognition > Source Language
-- **目标语言**：设置 > Translation > Target Language
+- **源语言**：设置 > Language > System Audio Language
+- **目标语言**：设置 > Language > Target Language
 - **音频捕获**：设置 > Audio Capture > 选择系统音频或麦克风
 
 ### 获取帮助
 - 完整文档：查看 [USER_GUIDE.md](USER_GUIDE.md)
 - 快速指南：查看 [QUICK_START.md](QUICK_START.md)
-- 报告问题：[GitHub Issues](https://github.com/your-repo/LCT/issues)
+- 报告问题：[GitHub Issues](https://github.com/PCcoding666/LCT/issues)
 
 ---
 
@@ -47,10 +47,10 @@ LCT (LiveCaptions Translator) is a real-time caption translation tool for macOS.
 - **Real-time Speech Recognition**: Supports 14 languages
 - **AI Translation**: Translates to 10 languages
 - **Floating Caption Window**: Draggable, semi-transparent captions
-- **History**: Automatically saves all translations
+- **History**: Opt in to store translations on this Mac
 
 ### Quick Start
-1. **Download & Install**: Download the .dmg file from Releases
+1. **Download & Install**: Look for a macOS .dmg on the [releases page](https://github.com/PCcoding666/LCT/releases). If unavailable, see the [build instructions](README.md)
 2. **First-time Setup**: Grant permissions, install Ollama, download AI model
 3. **Start Using**: Click the Start button to begin translation
 
@@ -61,14 +61,14 @@ LCT (LiveCaptions Translator) is a real-time caption translation tool for macOS.
 - Copy Translation: `⌘ + ⇧ + C`
 
 ### Common Settings
-- **Source Language**: Settings > Speech Recognition > Source Language
-- **Target Language**: Settings > Translation > Target Language
+- **Source Language**: Settings > Language > System Audio Language
+- **Target Language**: Settings > Language > Target Language
 - **Audio Capture**: Settings > Audio Capture > Choose system audio or microphone
 
 ### Get Help
 - Full Documentation: See [USER_GUIDE.md](USER_GUIDE.md)
 - Quick Guide: See [QUICK_START.md](QUICK_START.md)
-- Report Issues: [GitHub Issues](https://github.com/your-repo/LCT/issues)
+- Report Issues: [GitHub Issues](https://github.com/PCcoding666/LCT/issues)
 
 ---
 
@@ -111,10 +111,10 @@ LCT (LiveCaptions Translator) is a real-time caption translation tool for macOS.
 ## 系统要求 / System Requirements
 
 ### 最低配置 / Minimum
-- **系统 / OS**: macOS 12.0+ (Monterey or later)
+- **系统 / OS**: macOS 15 or later
 - **处理器 / CPU**: Apple Silicon (M1) or Intel Core i5
 - **内存 / RAM**: 8 GB
-- **存储 / Storage**: 2 GB available
+- **存储 / Storage**: Allow room for the app and models. The default MLX translation model alone is about 3.97 GB.
 
 ### 推荐配置 / Recommended
 - **处理器 / CPU**: Apple Silicon (M1 Pro/Max, M2, M3)
@@ -154,10 +154,10 @@ A: 检查是否点击了 Start 按钮、音频权限是否授予、源语言是�
 A: 尝试使用更小的 AI 模型（如 gemma2:2b），或降低上下文条目数量。
 
 **Q: 如何授予权限？**  
-A: 系统设置 > 隐私与安全性 > 分别授予麦克风、语音识别权限。捕获系统音频无需权限。
+A: 在系统设置的“隐私与安全性”中，按需允许系统音频、麦克风和语音识别。备用采集方式可能还需要屏幕录制权限。
 
 **Q: Ollama 是什么？**  
-A: Ollama 是本地 AI 引擎，用于运行翻译模型。首次设置时会自动安装。
+A: Ollama 是本地 AI 引擎，用于运行翻译模型。向导提供下载入口，安装并打开 Ollama 后点 Check Again。
 
 ### 🇺🇸 English
 
@@ -168,10 +168,10 @@ A: Check if you clicked the Start button, audio permissions are granted, and the
 A: Try using a smaller AI model (like gemma2:2b), or reduce the number of context entries.
 
 **Q: How do I grant permissions?**  
-A: System Settings > Privacy & Security > Grant microphone and speech recognition permissions separately. Capturing system audio needs no permission.
+A: Check system audio, microphone and speech recognition permissions as needed under System Settings > Privacy & Security. The fallback capture path may request screen recording permission.
 
 **Q: What is Ollama?**  
-A: Ollama is a local AI engine used to run translation models. It will be automatically installed during first-time setup.
+A: Ollama is a local AI engine used to run translation models. Use the download link during setup, install and open Ollama, then choose Check Again.
 
 ---
 
@@ -192,19 +192,17 @@ A: Ollama is a local AI engine used to run translation models. It will be automa
 
 ### 中文支持
 - **文档**: [完整用户指南](USER_GUIDE.md)
-- **问题报告**: [GitHub Issues](https://github.com/your-repo/LCT/issues)
-- **邮箱**: support@example.com
+- **问题报告**: [GitHub Issues](https://github.com/PCcoding666/LCT/issues)
 
 ### English Support
 - **Documentation**: [Full User Guide](USER_GUIDE.md)
-- **Report Issues**: [GitHub Issues](https://github.com/your-repo/LCT/issues)
-- **Email**: support@example.com
+- **Report Issues**: [GitHub Issues](https://github.com/PCcoding666/LCT/issues)
 
 ---
 
 ## 许可证 / License
 
-MIT License - 详见 / See [LICENSE](LICENSE) 文件 / file
+[Apache License 2.0](../LICENSE)
 
 ---
 

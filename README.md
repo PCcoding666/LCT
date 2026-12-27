@@ -8,6 +8,16 @@ The default branch (`master`) is maintained for **macOS**. The Windows app is
 [archived](docs/WINDOWS_ARCHIVE.md), including its latest unmerged development
 work. Its source and earlier releases remain available.
 
+## Try LCT on a Mac
+
+Look for a macOS `.dmg` on the [releases page](https://github.com/PCcoding666/LCT/releases).
+A release containing only Windows installers or source archives has no Mac installer.
+If no DMG is available, developers can build locally using the steps below.
+
+[首次使用指南（中文）](macos/QUICK_START.md) covers audio permissions, local model setup,
+and a first bilingual caption session. The direct app checks Ollama and the selected
+translation model before it starts capturing audio, even if you skipped setup.
+
 ## Requirements
 
 - macOS 15 or later; macOS 26 is recommended for concurrent system-audio and

@@ -2,8 +2,7 @@
 
 **LiveCaptions Translator for macOS - 实时字幕翻译助手**
 
-版本：1.0.0  
-更新日期：2026年2月
+首次安装直装版请先阅读[快速开始](QUICK_START.md)。下文介绍本地模型、音源、导出和故障排查。
 
 ---
 
@@ -29,10 +28,10 @@
 LCT (LiveCaptions Translator) 是一款专为 macOS 设计的实时字幕翻译应用程序。它能够：
 
 - 🎤 **实时捕获音频**：支持系统音频和麦克风输入
-- 🗣️ **精准语音识别**：使用 Apple 的 SFSpeechRecognizer 技术，支持 14 种语言
+- 🗣️ **精准语音识别**：默认使用 Apple 语音引擎，可在 Apple 芯片的 Mac 上选择 Qwen3-ASR
 - 🌍 **智能翻译**：通过本地 Ollama AI 模型实现高质量翻译
 - 📊 **实时显示**：主窗口和悬浮窗口同步显示字幕和翻译
-- 📝 **历史记录**：自动保存所有翻译历史，支持搜索和导出
+- 📝 **历史记录**：持久历史默认关闭，可选择本地保存、搜索和导出
 - 🎨 **可定制界面**：灵活的窗口设置和显示选项
 
 ### 应用场景
@@ -61,87 +60,18 @@ LCT (LiveCaptions Translator) 是一款专为 macOS 设计的实时字幕翻译�
 - **内存**：16 GB RAM 或更多
 - **存储空间**：10 GB 可用空间（用于多个 AI 模型）
 
-### 必需的系统权限
+### 系统权限
 
-- ✅ 麦克风访问权限
-- ✅ 语音识别权限
-
-💡 捕获系统音频（会议、视频声音）通过 Core Audio 进程截取实现，**无需任何额外权限**。
+按需允许系统音频、麦克风和语音识别。系统音频默认使用 Core Audio，创建失败时可能改用需要屏幕录制权限的 ScreenCaptureKit。
 
 ---
 
 ## 安装指南
 
-### 第一步：下载 LCT
-
-1. 从 [GitHub Releases](https://github.com/your-repo/LCT/releases) 页面下载最新版本
-2. 下载 `LCT-macOS-{version}.dmg` 文件
-
-### 第二步：安装 Ollama
-
-LCT 需要 Ollama 作为本地 AI 翻译引擎。
-
-#### 自动安装（推荐）
-
-首次启动 LCT 时，应用会自动检测 Ollama 是否安装：
-- 如果未安装，应用会提供一键安装按钮
-- 点击"Install Ollama"即可自动下载并安装
-
-#### 手动安装
-
-如果自动安装失败，可以手动安装：
-
-```bash
-# 使用 Homebrew 安装
-brew install ollama
-
-# 启动 Ollama 服务
-ollama serve
-```
-
-或访问 [Ollama 官网](https://ollama.ai) 下载安装包。
-
-### 第三步：安装 LCT
-
-1. 双击下载的 `.dmg` 文件
-2. 将 LCT 图标拖拽到"应用程序"文件夹
-3. 从启动台或应用程序文件夹启动 LCT
-
-### 第四步：首次设置
-
-首次启动时，LCT 会引导你完成初始设置：
-
-#### 1. 欢迎界面
-- 了解 LCT 的主要功能
-- 点击"开始设置"继续
-
-#### 2. 权限请求
-LCT 需要以下权限才能正常工作：
-
-- **麦克风权限**：用于捕获你的语音输入
-  - 系统会弹出权限对话框，点击"好"授予权限
-
-- **语音识别权限**：用于语音转文字
-  - 系统会弹出权限对话框，点击"好"授予权限
-
-捕获系统音频（如会议、视频音频）无需权限——LCT 通过 Core Audio 进程截取采集，不经过屏幕录制。
-
-#### 3. Ollama 检测
-- LCT 会自动检测 Ollama 是否已安装并运行
-- 如果 Ollama 未安装，会提供安装选项
-- 如果 Ollama 已安装但未运行，会提示启动服务
-
-#### 4. AI 模型下载
-- LCT 会推荐并下载默认 AI 模型（qwen3.5:4b-mlx）
-- 下载过程可能需要几分钟，取决于网络速度
-- 也可以选择其他推荐模型：
-  - `qwen3.5:4b-mlx` - 平衡性能（推荐，约 2.5GB）
-  - `llama3.2:3b` - Meta 官方模型（2GB）
-  - `gemma2:2b` - Google 轻量模型（1.6GB）
-
-#### 5. 完成设置
-- 设置完成后，LCT 会进入主界面
-- 你现在可以开始使用实时翻译功能了！
+1. 按照[快速开始](QUICK_START.md)检查 [GitHub Releases](https://github.com/PCcoding666/LCT/releases) 是否提供 macOS 的 DMG。请勿将 Windows 安装包用于 Mac。
+2. 在本机使用时安装并打开 [Ollama](https://ollama.com/download/mac)。向导中的 **Download Ollama** 提供下载入口，安装后点 **Check Again**。
+3. 按向导选择已安装的兼容翻译模型，或下载适合本机的模型。默认配置中的 `qwen3.5:4b-mlx` 约为 3.97 GB，需要 Apple 芯片。**Skip for Now** 可先进入设置，但当前直装版开始采集前仍会检查服务和模型。
+4. 在设置中选择音源和语言。先用系统音频播放一段英文材料，设置 English (US) → Chinese。缺少本地语音资源时按提示下载。可选的 Qwen3-ASR 只替换语音识别引擎。
 
 ---
 
@@ -186,7 +116,7 @@ LCT 需要以下权限才能正常工作：
 #### 系统音频捕获
 - **用途**：捕获应用程序播放的所有音频
 - **适用场景**：会议软件、视频播放器、浏览器音频等
-- **注意**：通过 Core Audio 进程截取实现，无需"屏幕录制"权限
+- **注意**：请允许系统音频采集。备用方式可能请求屏幕录制授权
 
 #### 麦克风捕获
 - **用途**：捕获你的语音输入
@@ -282,7 +212,7 @@ LCT 使用 Apple 的 SFSpeechRecognizer，支持以下语言：
 #### 查看历史
 
 1. 点击主窗口的"历史"按钮，或使用快捷键 `⌘ + ⇧ + H`
-2. 历史窗口会显示所有翻译记录
+2. 历史窗口会显示已保存的翻译记录。可在 Advanced → History 中开启 Keep Translation History
 
 #### 历史功能
 
@@ -330,7 +260,7 @@ LCT 使用 Apple 的 SFSpeechRecognizer，支持以下语言：
 - **说明**：捕获麦克风输入的音频
 - **用途**：自己的语音输入
 
-💡 **提示**：可以同时启用两者，或根据需要单独启用
+💡 **提示**：可单独选择音源。双路识别取决于系统和引擎，旧版 Apple 引擎在双路模式下会优先识别系统音频
 
 ### 语音识别设置
 
@@ -344,7 +274,7 @@ LCT 使用 Apple 的 SFSpeechRecognizer，支持以下语言：
 #### Host（主机地址）
 - **默认**：`localhost`
 - **说明**：Ollama 服务的主机地址
-- **高级**：如果 Ollama 运行在其他机器上，可以填写对应 IP
+- **高级**：连接其他机器时需要显式选择 Allow Remote Ollama 并使用 HTTPS
 
 #### Port（端口）
 - **默认**：`11434`
@@ -502,12 +432,7 @@ CRITICAL RULES:
 
 **Q1: 首次启动时提示"无法打开应用"怎么办？**
 
-A: 这是 macOS 的安全机制。解决方法：
-1. 右键点击 LCT 应用
-2. 选择"打开"
-3. 在弹出的对话框中点击"打开"
-
-或者在"系统设置 > 隐私与安全性"中允许运行。
+请核对文件来源、系统版本和完整的错误提示。如果无法验证安装包，停止安装，向项目反馈包名与版本。
 
 **Q2: Ollama 安装失败怎么办？**
 
@@ -520,7 +445,7 @@ brew install ollama
 ollama serve
 ```
 
-如果还是失败，访问 [Ollama 官网](https://ollama.ai) 下载官方安装包。
+如果还是失败，访问 [Ollama 官网](https://ollama.com) 下载官方安装包。
 
 **Q3: 如何验证 Ollama 是否正常运行？**
 
@@ -535,7 +460,7 @@ curl http://localhost:11434/api/tags
 
 **Q4: 无法捕获系统音频？**
 
-A: 系统音频默认通过 Core Audio 进程截取采集，无需任何权限。如果日志（`~/Library/Logs/LCTMac.log`）出现
+A: 请先检查系统音频权限。如果日志（`~/Library/Logs/LCTMac.log`）出现
 "Core Audio tap failed ... falling back to ScreenCaptureKit"，说明截取创建失败并回退到了 ScreenCaptureKit——
 只有这条回退路径才需要"屏幕录制"权限，授予后需重启应用。
 
@@ -756,7 +681,7 @@ ollama rm qwen2.5:7b
 
 1. **应用日志**：
    - 打开"控制台"应用
-   - 搜索"LCT"或"com.yourcompany.LCT"
+   - 搜索"LCT"或"com.lct.mac"
    - 导出相关日志
 
 2. **Ollama 日志**：
@@ -777,73 +702,27 @@ ollama rm qwen2.5:7b
 
 ### 数据隐私
 
-LCT 承诺保护你的隐私：
-
-#### ✅ 本地处理
-- **语音识别**：使用 Apple 的 SFSpeechRecognizer，可能会发送音频到 Apple 服务器进行处理
-- **AI 翻译**：完全在本地运行（通过 Ollama），不会发送到任何服务器
-- **历史记录**：存储在本地 SQLite 数据库，不会上传
-
-#### ✅ 不收集个人信息
-- 不收集用户身份信息
-- 不收集使用统计数据
-- 不包含广告或追踪器
-
-#### ✅ 你的数据由你控制
-- 可以随时清除历史记录
-- 可以导出数据
-- 卸载应用时可以手动删除数据文件
+- 语音识别使用本地引擎。Apple 语音资源和可选的 Qwen3-ASR 模型可能需要先下载。
+- 默认翻译地址是本机 Ollama。要在本机处理，请选用本地模型并保持远端选项关闭。启用 Allow Remote Ollama 后，待翻译文本和适用的上下文会发送到指定的 HTTPS 服务。
+- 持久历史默认关闭。开启后，记录保存在本机 SQLite 数据库。关闭历史会停止新增，已有记录仍会保留。当前会话可以单独导出。
 
 ### 数据存储位置
 
-- **历史数据库**：`~/Library/Application Support/LCT/history.sqlite`
-- **设置文件**：`~/Library/Preferences/com.yourcompany.LCT.plist`
-- **临时音频缓冲**：内存中，不会保存到磁盘
+直装版历史数据库位于 `~/Library/Application Support/LCT/history.sqlite`。导出文件由你选择保存位置。设置和已下载的模型与字幕历史分开管理。
 
-### 完全删除数据
+### 删除数据
 
-如果需要完全删除 LCT 的所有数据：
-
-```bash
-# 删除应用
-rm -rf /Applications/LCT.app
-
-# 删除数据文件
-rm -rf ~/Library/Application\ Support/LCT
-
-# 删除设置
-rm ~/Library/Preferences/com.yourcompany.LCT.plist
-
-# 删除缓存（如果有）
-rm -rf ~/Library/Caches/com.yourcompany.LCT
-```
+需要删除历史时，先确认要保留哪些记录，再在历史窗口中清除。清除前请仔细确认，此操作会删除记录。另行保存的导出文件需要单独处理。卸载应用前请检查下载的模型是否也被其他应用使用。
 
 ### 权限使用说明
 
-#### 麦克风权限
-- **用途**：仅用于捕获你的语音进行识别
-- **何时使用**：仅在启用"Capture Microphone"并点击开始时
-- **数据处理**：音频会发送到 Apple 进行识别，识别结果保存在本地
-
-#### 系统音频捕获（无需权限）
-- **用途**：仅用于捕获系统音频（应用程序的声音）
-- **实现方式**：Core Audio 进程截取，不经过屏幕录制，无需任何权限
-- **不会录制**：不会录制屏幕画面，只捕获音频
-- **数据处理**：与麦克风相同
-- **例外**：仅当进程截取创建失败并回退到 ScreenCaptureKit 时，才需要"屏幕录制"权限
-
-#### 语音识别权限
-- **用途**：使用 Apple 的语音识别 API
-- **数据处理**：Apple 可能会保存语音数据用于改进服务
-- **隐私政策**：参考 [Apple 隐私政策](https://www.apple.com/legal/privacy/)
+- 麦克风用于识别本人的发言。只听电脑声音时，可在设置中关闭 Capture Microphone。
+- 系统音频用于识别其他应用的声音。默认的 Core Audio 方式需要系统音频授权，备用的 ScreenCaptureKit 方式还可能请求屏幕录制权限。
+- 使用 Apple 语音识别时，根据引擎和系统提示授权。所选语言需要本机可用的识别资源。
 
 ### 网络连接
 
-LCT 在以下情况下需要网络连接：
-
-- **首次安装**：下载 AI 模型
-- **语音识别**：Apple 的语音识别可能需要网络连接（取决于语言）
-- **检查更新**：手动检查应用更新时
+下载应用、语音资源或模型时需要联网。使用远端 Ollama 时还需要连接目标服务。请在分享日志、导出记录和截图前检查是否包含敏感内容。
 
 ### 安全建议
 
@@ -858,9 +737,8 @@ LCT 在以下情况下需要网络连接：
 
 ### 获取帮助
 
-- **GitHub Issues**：[报告问题或建议](https://github.com/your-repo/LCT/issues)
-- **文档**：[在线文档](https://github.com/your-repo/LCT/wiki)
-- **Email**：support@example.com
+- **GitHub Issues**：[报告问题或建议](https://github.com/PCcoding666/LCT/issues)
+- **文档**：[快速开始](QUICK_START.md)
 
 ### 报告问题
 
@@ -869,7 +747,7 @@ LCT 在以下情况下需要网络连接：
 2. LCT 版本
 3. 问题描述
 4. 复现步骤
-5. 错误日志（如果有）
+5. 已去除语音、字幕、个人信息、客户资料和密钥的错误摘要。请勿直接上传日志。
 
 ### 贡献
 
@@ -883,9 +761,9 @@ LCT 是开源项目，欢迎贡献：
 
 ## 更新日志
 
-### v1.0.0 (2026-02)
+### v1.0.0
 
-**首次发布** 🎉
+可下载的安装包以[发布页](https://github.com/PCcoding666/LCT/releases)的附件为准。
 
 **核心功能**：
 - ✅ 实时语音识别（支持 14 种语言）
@@ -921,7 +799,7 @@ LCT 基于以下优秀的开源项目和技术：
 
 ## 许可证
 
-LCT 使用 MIT 许可证发布。详见 [LICENSE](LICENSE) 文件。
+项目的许可条款见 [Apache License 2.0](../LICENSE)。
 
 ---
 
