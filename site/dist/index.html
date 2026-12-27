@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b2027">
+  <title>LCT for Mac · 实时双语字幕与离线翻译</title>
+  <meta name="description" content="为 Mac 上的视频、网课和会议生成实时双语字幕。识别与翻译在本机完成，支持悬浮字幕和 SRT 导出。下载已通过 Apple 公证的 LCT 预览版。">
+  <meta property="og:title" content="LCT for Mac · 实时双语字幕">
+  <meta property="og:description" content="听见原声，看懂世界。为视频、课程和会议生成中英双语字幕。">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="./assets/lct.png">
+  <link rel="preload" as="image" href="./assets/first-light.webp">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="mark" viewBox="0 0 42 40">
+      <path stroke="currentColor" stroke-linecap="round" stroke-width="4.6" d="M3 17v6m7.2-12v18m7.2-24v30m7.2-32v34m7.2-26v18M39 17v6"/>
+    </symbol>
+    <symbol id="apple" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.05 12.55c-.03-2.86 2.34-4.25 2.45-4.32-1.33-1.94-3.4-2.21-4.13-2.23-1.74-.18-3.42 1.04-4.3 1.04-.9 0-2.26-1.02-3.73-.99-1.89.03-3.67 1.12-4.64 2.83-2.03 3.48-.52 8.6 1.42 11.41.97 1.37 2.09 2.9 3.56 2.85 1.45-.06 1.98-.92 3.71-.92 1.71 0 2.21.92 3.72.89 1.54-.03 2.52-1.38 3.45-2.77a11.32 11.32 0 0 0 1.58-3.21c-.04-.02-3.06-1.16-3.09-4.58ZM14.24 4.16c.79-.97 1.33-2.3 1.18-3.64-1.14.05-2.58.79-3.4 1.75-.72.84-1.37 2.21-1.2 3.5 1.28.1 2.61-.65 3.42-1.61Z"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4.2" ry="9.25"/><path d="M3 12h18"/></symbol>
+    <symbol id="get" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M6 4.8c0-1.3 1.2-1.9 2.3-1.2l11.5 7.1q1.65 1.3 0 2.6L8.3 20.4C7.2 21.1 6 20.5 6 19.2Z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" stroke-linecap="round" d="M8 5v14m8-14v14"/></symbol>
+    <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="12.7" height="13.1" rx="2.6"/><path d="M16 5V4.5a1.7 1.7 0 0 0-1.7-1.7H5.5A2.5 2.5 0 0 0 3 5.3V14a2 2 0 0 0 2 2"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5.2 5.3L20 6.5"/></symbol>
+    <symbol id="volume" viewBox="0 0 24 24"><path d="M11.5 4.2 6 9H3v6h3l5.5 4.8zM15.5 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="muted" viewBox="0 0 24 24"><path d="M11.5 4.2 6 9H3v6h3l5.5 4.8zM16 9.5l5 5m0-5-5 5"/></symbol>
+    <symbol id="adjust" viewBox="0 0 24 24"><path d="M4 7h6m5 0h5M4 17h3m5 0h8"/><circle cx="12.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"><path d="M3 8.5h18m-18 7h18"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="bubble" viewBox="0 0 32 32"><path d="M10 25 5 29v-5a4.5 4.5 0 0 1-2-4V9a5 5 0 0 1 5-5h16a5 5 0 0 1 5 5v11a5 5 0 0 1-5 5H10Z"/><path d="M8 12h16M8 18h4m4 0h5"/></symbol>
+    <symbol id="lock" viewBox="0 0 32 32"><rect x="5" y="13" width="22" height="16" rx="4"/><path d="M9.5 13V9a6.5 6.5 0 0 1 13 0v4M16 20v3"/></symbol>
+    <symbol id="export" viewBox="0 0 32 32"><path d="M21 12h3a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4h3M16 20V3m-6 6 6-6 6 6"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 6-4.3 9-8 11-3.7-2-8-5-8-11V5Z"/><path d="m8 11.5 2.6 2.6L16 9"/></symbol>
+  </svg>
+  <a class="skip" href="#intro" data-en="Skip to content">跳至正文</a>
+  <main>
+    <section class="hero" id="top" aria-labelledby="intro">
+      <header class="wrap nav-bar">
+        <a href="#top" class="brand" aria-label="LCT"><svg><use href="#mark"/></svg>LCT</a>
+        <nav id="navigation" aria-label="主导航" data-label="Main navigation">
+          <a href="#features" data-en="Features">功能亮点</a>
+          <a href="#guide" data-en="Get started">安装指南</a>
+          <a href="#benchmark" data-en="Benchmarks">性能实测</a>
+          <a href="#faq" data-en="FAQ">常见问题</a>
+        </nav>
+        <div class="nav-tools">
+          <button id="language" class="lang" type="button" aria-label="Switch to English"><svg><use href="#globe"/></svg><span>EN</span></button>
+          <a class="nav-download button" href="https://github.com/PCcoding666/LCT/releases/download/macos-v1.0.0-rc.2/LCT-1.0.0-304-arm64.dmg" data-download><svg><use href="#get"/></svg><span data-en="Download">下载</span></a>
+          <button type="button" class="bare menu" aria-label="菜单" data-label="Menu" aria-controls="navigation" aria-expanded="false"><svg><use href="#menu"/></svg></button>
+        </div>
+      </header>
+      <div class="hero-body wrap">
+        <div class="intro">
+          <div class="eyebrow" data-en="Live bilingual captions for Mac">Mac 实时双语字幕</div>
+          <h1 id="intro"><span data-en="Hear the words.">听见原声，</span><br><span data-en="Read along">看懂世界</span><span class="accent" data-en=".">。</span></h1>
+          <p class="summary" data-en="Follow videos, classes and meetings in two languages. LCT transcribes and translates right on your Mac, even offline.">看视频、上网课、开会议，原文和译文同步呈现。<br class="wide">语音识别与翻译都在你的 Mac 上完成。</p>
+          <div class="actions">
+            <a class="button primary" href="https://github.com/PCcoding666/LCT/releases/download/macos-v1.0.0-rc.2/LCT-1.0.0-304-arm64.dmg" data-download><svg><use href="#apple"/></svg><span data-en="Download for Mac">下载 Mac 版</span></a>
+            <button type="button" class="button secondary" id="demo-trigger" data-play><svg><use href="#play"/></svg><span data-en="Play demo">播放演示</span></button>
+          </div>
+          <div class="requirements" data-en="Apple silicon  ·  macOS 15+  ·  1.0.0 Preview">Apple 芯片  ·  macOS 15 及以上  ·  1.0.0 预览版</div>
+        </div>
+        <section class="player" aria-label="双语字幕演示" data-label="Bilingual caption demo" id="demo">
+          <audio preload="metadata" src="./assets/first-light.mp3" id="audio"></audio>
+          <div class="player-top">
+            <div class="source"><svg><use href="#mark"/></svg><span data-en="Caption demo">字幕演示</span><i></i><span class="pair" data-en="EN → 中文">英语 → 简体中文</span></div>
+            <button type="button" class="bare" aria-label="复制当前字幕" data-label="Copy caption" id="copy"><svg><use href="#copy-icon"/></svg></button>
+            <button type="button" class="bare" aria-label="字幕显示设置" data-label="Caption settings" aria-controls="settings" aria-expanded="false" id="adjustments"><svg><use href="#adjust"/></svg></button>
+          </div>
+          <div id="settings" class="settings" hidden>
+            <fieldset><legend data-en="Caption mode">字幕模式</legend>
+              <label><input name="display" type="radio" value="both" checked><span data-en="Bilingual">双语</span></label>
+              <label><input name="display" type="radio" value="original"><span data-en="English">仅原文</span></label>
+              <label><input name="display" type="radio" value="translation"><span data-en="Chinese">仅译文</span></label>
+            </fieldset>
+            <label class="size"><span data-en="Text size">字号</span><input type="range" min="85" max="125" step="5" value="100" id="size"></label>
+          </div>
+          <div class="captions" aria-live="off">
+            <div lang="en" id="original">The first light touches the peaks.</div>
+            <div lang="zh-CN" id="translation">第一缕晨光洒上山巅。</div>
+          </div>
+          <div class="transport">
+            <button type="button" id="player-play" class="bare" aria-label="播放演示" data-label="Play demo" data-play><svg><use href="#play"/></svg></button>
+            <div class="track">
+              <div class="waveform" aria-hidden="true"></div>
+              <input id="seek" aria-label="播放进度" data-label="Playback position" type="range" min="0" max="24" step="0.01" value="0">
+            </div>
+            <time id="timer">0:00 / 0:24</time>
+            <button type="button" class="bare" id="mute" aria-label="静音" data-label="Mute" aria-pressed="false"><svg><use href="#volume"/></svg></button>
+          </div>
+          <div class="notice" role="status"></div>
+        </section>
+      </div>
+      <a href="#features" class="more" aria-label="了解功能" data-label="Explore features"><svg><use href="#down"/></svg></a>
+    </section>
+    <section id="features" class="features wrap" aria-label="功能亮点" data-label="Features">
+      <article>
+        <svg><use href="#bubble"/></svg>
+        <h2 data-en="Captions that float above your apps">双语字幕，随窗口悬浮</h2>
+        <p data-en="Keep both lines over your video or meeting with ⌘O. Adjust the text size and opacity to suit your screen.">按 ⌘O 把原文和译文悬浮在视频或会议上方。字号和透明度都能调，不必来回切换窗口。</p>
+      </article>
+      <article>
+        <svg><use href="#lock"/></svg>
+        <h2 data-en="On your Mac, even offline">本机处理，离线可用</h2>
+        <p data-en="Download the speech resources and translation model once. After that, captions and translations work offline, without an API key.">提前下载语音资源和翻译模型，断网也能生成双语字幕。无需 API 密钥，也不用安装 Ollama。</p>
+      </article>
+      <article>
+        <svg><use href="#export"/></svg>
+        <h2 data-en="Save the lines that matter">一键复制，随时导出</h2>
+        <p data-en="Copy a passage with ⇧⌘C, export your notes as Markdown or plain text, or save a timed SRT file for a video editor.">用 ⇧⌘C 复制字幕，或把整场内容导出为 Markdown、纯文本或带时间轴的 SRT 字幕文件。</p>
+      </article>
+    </section>
+
+    <section class="guide band" id="guide" aria-labelledby="guide-title">
+      <div class="wrap duo">
+        <div class="walkthrough">
+          <div class="eyebrow" data-en="Get started">安装指南</div>
+          <h2 id="guide-title" data-en="Your first two lines.">从安装到第一句字幕</h2>
+          <div class="steps">
+            <details name="steps" open>
+              <summary data-en="Install LCT on your Mac">安装 LCT</summary>
+              <p data-en="Open the DMG and drag LCTMac.app into Applications. Open it there. This preview requires an Apple silicon Mac running macOS 15 or later.">双击打开 DMG，把 LCTMac.app 拖入「应用程序」，再从那里启动。当前预览版适用于搭载 Apple 芯片、运行 macOS 15 或更高版本的 Mac。</p>
+              <a class="link" href="https://github.com/PCcoding666/LCT/releases/download/macos-v1.0.0-rc.2/LCT-1.0.0-304-arm64.dmg" data-download data-en="Download DMG · 20 MB">下载 DMG · 20 MB</a>
+            </details>
+            <details name="steps">
+              <summary data-en="Choose a source and start captions">选择音源，开启原文字幕</summary>
+              <p data-en="Select System audio for a video or Microphone for your voice. Choose the language you hear and allow the requested access. Click Open Captions, then start.">看视频选 System audio，听自己的声音选 Microphone。选好说话语言，按提示授权。点击 Open Captions，再点 start，播放视频就能看到原文。</p>
+            </details>
+            <details name="steps">
+              <summary data-en="Turn on translation">下载模型，打开翻译</summary>
+              <p data-en="In Settings → Local Translation, download the 1.12 GB model. Enable Translate Captions, select your target language and click Done. The next lines will appear in both languages.">打开 Settings → Local Translation，下载约 1.12 GB 的翻译模型。开启 Translate Captions，选择目标语言，点击 Done。新句子会同时显示原文和译文。</p>
+            </details>
+          </div>
+        </div>
+        <div class="stage" aria-hidden="true">
+          <div class="window">
+            <div class="window-bar"><i></i><span id="window-title">LCT for macOS</span></div>
+            <div class="screen install">
+              <img src="./assets/lct.png" width="96" height="96" alt=""><b>LCTMac.app</b>
+              <svg viewBox="0 0 80 22" class="drag"><path d="M2 11h70" stroke-dasharray="1 6" stroke-width="2.8"/><path d="m65 2 10 9-10 9" stroke-width="2.6"/></svg>
+              <svg class="folder" viewBox="0 0 108 95"><path d="M5 18Q5 12 12 12H38Q41 12 43 14L51 21H96Q103 21 103 28V80Q103 85 97 85H11Q5 85 5 79Z" stroke="none" fill="#2683cf"/><defs><linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#97e2ff"/><stop offset="100%" stop-color="#42b9fa"/></linearGradient></defs><rect fill="url(#paper)" x="4" y="28" width="100" height="60" rx="6" stroke="#afe5ff"/><path d="m49 42 20 35M59 42 39 77m-4-9h38" stroke-width="5" stroke="#2788be"/></svg>
+              <b data-en="Applications">应用程序</b>
+            </div>
+            <div class="screen" hidden>
+              <h3>Set Up Captions</h3>
+              <div class="setting">System audio <i class="on"></i></div>
+              <div class="setting">Microphone <i></i></div>
+              <div class="setting">Language <span>English (US)</span></div>
+              <div class="mac-btn">Open Captions</div>
+            </div>
+            <div class="screen" hidden>
+              <h3>Local Translation</h3>
+              <div class="setting">Qwen2.5 1.5B <span>1.12 GB</span></div>
+              <div class="setting">Translate Captions <i class="on"></i></div>
+              <div class="setting">Target Language <span>简体中文</span></div>
+              <div class="mac-btn">Done</div>
+            </div>
+          </div>
+          <small data-en="Setup illustration">操作示意</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="results" id="benchmark" aria-labelledby="bench-title">
+      <div class="wrap">
+        <div class="eyebrow" data-en="Benchmarks">性能实测</div>
+        <h2 id="bench-title" data-en="How long until the first translation?">第一行译文，要等多久？</h2>
+        <p data-en="We replayed three public news clips three times each on the same M2 Pro Mac with 16 GB of memory. Times are medians on macOS 27.2.">同一台 M2 Pro、16 GB 内存的 Mac，运行 macOS 27.2。三段公开新闻片各回放三次，耗时取中位数。</p>
+        <div class="meters">
+          <div class="timing">
+            <h3 data-en="Time to first translation">首条译文出现时间</h3>
+            <div class="timing-line"><span data-en="Built-in model">内置翻译</span><div class="rail"><i></i></div><strong>2.48 s</strong></div>
+            <div class="timing-line baseline"><span data-en="Earlier version">旧版方案</span><div class="rail"><i></i></div><strong>5.08 s</strong></div>
+            <small data-en="Local services available. Model loading and capture setup excluded.">本地服务可用，未计入模型加载和音频采集启动时间。</small>
+          </div>
+          <div class="offline">
+            <h3 data-en="Offline bilingual runs completed">断网双语字幕完成次数</h3>
+            <div class="big-number">9<span> / 9</span></div>
+            <small data-en="With network access blocked, the earlier version completed 0 of 9 runs.">禁用网络访问后，旧版完成 0 次，内置翻译完成 9 次。</small>
+          </div>
+        </div>
+        <p class="caveat" data-en="The comparison used two development builds with Qwen3-ASR. A short sample can’t predict translation quality or latency on your Mac.">以上对照使用两个开发版本，均采用 Qwen3-ASR。短片结果仅供参考，翻译质量和速度会随设备、语言和内容变化。</p>
+        <a class="link" href="https://github.com/PCcoding666/LCT/blob/5f9159b42bcbbbfbab08959376636fa177cb13fe/README.md#product-benchmark" target="_blank" rel="noopener" data-en="See methodology and results on GitHub">在 GitHub 查看测试方法与完整结果</a>
+      </div>
+    </section>
+
+    <section id="faq" class="faq wrap" aria-labelledby="faq-title">
+      <div>
+        <div class="eyebrow" data-en="FAQ">常见问题</div>
+        <h2 id="faq-title" data-en="Before you start.">使用前，你可能想知道</h2>
+      </div>
+      <div>
+        <details>
+          <summary data-en="Which Macs can run this preview?">我的 Mac 能用吗？</summary>
+          <p data-en="Build 304 is for Apple silicon and macOS 15 or later. In the Apple menu, open About This Mac to check your chip and system version. This download does not include an Intel build.">304 预览版要求 Apple 芯片和 macOS 15 或更高版本。在苹果菜单打开「关于本机」即可查看芯片和系统版本。此安装包不包含 Intel 版本。</p>
+        </details>
+        <details>
+          <summary data-en="What else do I need to download?">下载 20 MB 的安装包就够了吗？</summary>
+          <p data-en="LCT uses on-device Apple speech recognition by default. Some languages need Apple resources. Translation requires a separate 1.12 GB model. Qwen3-ASR is an optional 2.47 GB speech model, best with at least 16 GB of memory. Download these resources before going offline.">默认使用 Apple 设备端语音识别。部分语言需要先下载系统语音资源。只看原文无需翻译模型，双语字幕需另外下载约 1.12 GB。可选的 Qwen3-ASR 识别模型约 2.47 GB，建议内存 16 GB 以上。离线使用前请先联网下载所需资源。</p>
+        </details>
+        <details>
+          <summary data-en="Can I watch a video without turning on the microphone?">看视频需要开麦克风吗？</summary>
+          <p data-en="No. Select System audio and leave Microphone off. Grant access to system audio and speech recognition when prompted. Match the spoken language to the video.">不用。选择 System audio，关闭 Microphone，按提示允许系统音频与语音识别权限。识别语言要与视频中的说话语言一致。</p>
+        </details>
+        <details>
+          <summary data-en="Where do my audio and captions go?">音频会上传吗？字幕会被保存吗？</summary>
+          <p data-en="LCT transcribes and translates on your Mac. History is off by default. You can turn it on in Settings → Advanced → History. Turning it off later does not erase existing history. The web demo plays a prepared recording and captions without accessing your microphone.">LCT 在 Mac 本机识别与翻译。历史保存默认关闭，可在 Settings → Advanced → History 开启。关闭保存不会清除已存记录。本站演示使用预制旁白与字幕，不需要麦克风权限。</p>
+        </details>
+        <details>
+          <summary data-en="Why do I only see the original language?">为什么只有原文，没有译文？</summary>
+          <p data-en="Check the model in Settings → Local Translation. Once it’s ready, enable Translate Captions, choose a target language and click Done. Translation applies to new captions. If a download fails, check your connection to Hugging Face and your free disk space.">先在 Settings → Local Translation 确认模型已就绪。打开 Translate Captions，选好目标语言后点 Done，翻译会从下一句开始。下载失败时，请检查能否连接 Hugging Face 以及磁盘剩余空间。</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="download" class="download-band" aria-labelledby="download-title">
+      <div class="wrap">
+        <img loading="lazy" src="./assets/lct.png" width="82" height="82" alt="">
+        <h2 id="download-title" data-en="Try LCT on your Mac.">在 Mac 上试试 LCT</h2>
+        <p data-en="1.0.0 Preview (304)  ·  Apple silicon  ·  macOS 15+">1.0.0 预览版（304） · Apple 芯片 · macOS 15 及以上</p>
+        <a class="button primary" href="https://github.com/PCcoding666/LCT/releases/download/macos-v1.0.0-rc.2/LCT-1.0.0-304-arm64.dmg" data-download><svg><use href="#apple"/></svg><span data-en="Download DMG · 20 MB">下载 DMG · 20 MB</span></a>
+        <div class="verified"><svg><use href="#shield"/></svg><span data-en="Developer ID signed and notarized by Apple">Developer ID 签名，已通过 Apple 公证</span></div>
+        <div class="aux">
+          <a href="https://github.com/PCcoding666/LCT/releases/download/macos-v1.0.0-rc.2/LCT-1.0.0-304-arm64.zip" data-en="ZIP download">备用 ZIP</a>
+          <a href="https://github.com/PCcoding666/LCT/releases/download/macos-v1.0.0-rc.2/LCT-1.0.0-304-arm64.dmg.sha256" data-en="DMG checksum">SHA-256 校验</a>
+          <a href="https://github.com/PCcoding666/LCT/releases/tag/macos-v1.0.0-rc.2" data-en="Release notes">版本说明</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a href="#top" class="brand" aria-label="LCT"><svg><use href="#mark"/></svg>LCT</a>
+    <div class="aux">
+      <a href="https://github.com/PCcoding666/LCT/blob/5f9159b42bcbbbfbab08959376636fa177cb13fe/docs/USER_GUIDE.md" data-en="User guide">使用手册</a>
+      <a href="https://github.com/PCcoding666/LCT/issues" data-en="Report an issue">反馈问题</a>
+      <a href="https://github.com/PCcoding666/LCT">GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>
