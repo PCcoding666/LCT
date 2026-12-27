@@ -100,6 +100,16 @@ class TranscriptionViewModel: ObservableObject {
     /// section of the language menu; the legacy engine runs a single lane).
     var supportsPerLaneLanguages: Bool { speechEngineKind == .speechTranscriber || speechEngineKind == .qwen3ASR }
 
+    /// Inputs the user enabled in settings (intent), in canonical order.
+    /// Drives the HUD meter mute switches; `captureSources` separately shows
+    /// which lanes are actually running.
+    var enabledCaptureSources: [AudioSource] {
+        var result: [AudioSource] = []
+        if settings.captureSystemAudio { result.append(.system) }
+        if settings.captureMicrophone { result.append(.microphone) }
+        return result
+    }
+
     /// Re-probe which source languages the engine can recognize on-device.
     /// Locale checks only — no recognition, download, or permission prompt.
     func refreshLanguageAvailability() async {
@@ -1236,6 +1246,8 @@ class TranscriptionViewModel: ObservableObject {
         }
         captureState = .stopping
         captureStartedAt = nil
+        captureLaneSyncTask?.cancel()
+        captureLaneSyncTask = nil
         stopStallMonitoring()
         stopOllamaPatrol()
         micSilenceNoticeId = nil
@@ -1367,6 +1379,23 @@ class TranscriptionViewModel: ObservableObject {
         Task { await restartLanesForLanguageChange(lanesToRestart) }
     }
 
+    /// HUD meter mute switch: turn one capture input off/on. While capturing,
+    /// the lane's capture + recognition stop or start live — the session,
+    /// transcript, and the sibling lane keep running. Idle changes ride the
+    /// next start(). Shares the settings page's application path, so both
+    /// entries stay in sync.
+    func setCaptureEnabled(_ enabled: Bool, for source: AudioSource) {
+        let current = source == .system ? settings.captureSystemAudio : settings.captureMicrophone
+        guard enabled != current else { return }
+        var newSettings = settings
+        if source == .system {
+            newSettings.captureSystemAudio = enabled
+        } else {
+            newSettings.captureMicrophone = enabled
+        }
+        updateSettings(newSettings)
+    }
+
     /// HUD language menu: change one lane's recognition language. `nil` for
     /// the microphone lane means "same as system audio". While capturing, only
     /// the affected lanes restart their recognition — the switch takes effect
@@ -1432,12 +1461,18 @@ class TranscriptionViewModel: ObservableObject {
             speechEngine.setLanguage(newSettings.sourceLanguage)
         }
 
+        // Capture-input toggles apply live while capturing: the affected
+        // lanes stop/start without a session restart (syncCaptureLanesWithSettings).
+        if isCapturing,
+           oldSettings.captureSystemAudio != newSettings.captureSystemAudio
+               || oldSettings.captureMicrophone != newSettings.captureMicrophone {
+            scheduleCaptureLaneSync()
+        }
+
         // Notify user if a restart is needed for certain settings. Language
-        // changes apply live and no longer need one.
+        // and capture-input changes apply live and no longer need one.
         if isCapturing {
-            let needsRestart = oldSettings.captureSystemAudio != newSettings.captureSystemAudio
-                || oldSettings.captureMicrophone != newSettings.captureMicrophone
-                || oldSettings.microphoneDeviceUID != newSettings.microphoneDeviceUID
+            let needsRestart = oldSettings.microphoneDeviceUID != newSettings.microphoneDeviceUID
                 || oldSettings.ollamaModel != newSettings.ollamaModel
                 || oldSettings.speechEnginePreference != newSettings.speechEnginePreference
             if needsRestart {
@@ -1495,6 +1530,83 @@ class TranscriptionViewModel: ObservableObject {
         }
 
         return lanesToRestart
+    }
+
+    /// Serialized live capture-lane sync: rapid toggles (HUD mute switch or
+    /// settings page) queue up instead of interleaving their stop/start
+    /// surgery on the same lanes.
+    private var captureLaneSyncTask: Task<Void, Never>?
+
+    private func scheduleCaptureLaneSync() {
+        let previous = captureLaneSyncTask
+        captureLaneSyncTask = Task { [weak self] in
+            await previous?.value
+            await self?.syncCaptureLanesWithSettings()
+        }
+    }
+
+    /// Add/remove capture + recognition lanes to match the current settings,
+    /// live. Stopped lanes flush their pending draft as a caption (same
+    /// semantics as a language restart); started lanes get a fresh stall
+    /// budget. With every input muted the session stays open — the transcript
+    /// survives and unmuting resumes without a new start().
+    private func syncCaptureLanesWithSettings() async {
+        guard captureState == .capturing else { return }
+        let session = captureSessionId
+
+        var requested: [AudioSource] = []
+        if settings.captureSystemAudio { requested.append(.system) }
+        if settings.captureMicrophone { requested.append(.microphone) }
+        let (desired, droppedMicrophoneLane) = SpeechEngineSelection.effectiveSources(requested, for: speechEngineKind)
+
+        let running = recognitionLanes
+        let toStop = running.filter { !desired.contains($0) }
+        let toStart = desired.filter { !running.contains($0) }
+
+        for lane in toStop {
+            guard captureState == .capturing, captureSessionId == session else { return }
+            appLog("[TranscriptionVM] 🔇 muting [\(lane.rawValue)] input live")
+            await audioCaptureService.stopLane(lane)
+            await speechEngine.stopLane(lane)
+            finalizeLaneDraft(lane)
+            recognitionLanes.removeAll { $0 == lane }
+            stallDetector.resetLane(lane)
+        }
+
+        for lane in toStart {
+            guard captureState == .capturing, captureSessionId == session else { return }
+            appLog("[TranscriptionVM] 🔊 unmuting [\(lane.rawValue)] input live")
+            do {
+                try await audioCaptureService.startLane(lane)
+                try await speechEngine.startLane(lane, language: settings.language(for: lane))
+                if !recognitionLanes.contains(lane) { recognitionLanes.append(lane) }
+                stallDetector.resetLane(lane)
+            } catch {
+                appLog("[TranscriptionVM] ⚠️ could not enable [\(lane.rawValue)] input: \(error.localizedDescription)")
+                if captureState == .capturing, captureSessionId == session {
+                    notice = .error("Could not turn on \(lane == .system ? "system audio" : "microphone") input: \(error.localizedDescription)")
+                }
+                // Keep settings truthful about what is running: revert the
+                // intent for the lane that failed to start.
+                var reverted = settings
+                if lane == .system {
+                    reverted.captureSystemAudio = false
+                } else {
+                    reverted.captureMicrophone = false
+                }
+                settings = reverted
+                _ = reverted.save()
+                audioCaptureService.config = AudioCaptureConfig(
+                    captureSystemAudio: reverted.captureSystemAudio,
+                    captureMicrophone: reverted.captureMicrophone,
+                    microphoneDeviceUID: reverted.microphoneDeviceUID
+                )
+            }
+        }
+
+        if droppedMicrophoneLane, notice?.severity != .error {
+            notice = .warning("Capturing system audio and the microphone at the same time needs macOS 26 or later — capturing system audio only.")
+        }
     }
 
     /// Restart the given lanes' recognition with their configured language,

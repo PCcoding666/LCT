@@ -563,6 +563,72 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
         appLog("[Qwen3ASREngine] ✅ [\(source.rawValue)] lane restarted (language: \(language.rawValue))")
     }
 
+    /// Mute one input live: flush the lane's open segment, then drop just
+    /// this lane's box and core state. Sibling lanes keep recognizing.
+    func stopLane(_ source: AudioSource) async {
+        guard let lane = lanes[source] else { return }
+        let generation = lane.generation
+        // Invalidate an in-flight restart of this lane so it cannot rebuild
+        // behind the mute.
+        laneGenerations[source, default: 0] += 1
+        laneBoxes.box(for: source)?.finishInput()
+        if let core {
+            core.flushLane(source, generation: generation)
+            _ = await waitForIdle(core, timeout: 2)
+        }
+        // A stop() or a newer lane operation replaced this lane while we
+        // were awaiting: leave its state alone.
+        guard laneGenerations[source] == generation + 1,
+              let current = lanes[source], current.generation == generation else {
+            appLog("[Qwen3ASREngine] ⏭ [\(source.rawValue)] lane mute superseded")
+            return
+        }
+        laneBoxes.remove(for: source)
+        core?.removeLane(source)
+        lastSessionStats[source] = current.stats
+        lanes[source] = nil
+        if lanes.isEmpty {
+            isRunning = false
+        }
+        appLog("[Qwen3ASREngine] [\(source.rawValue)] lane stopped (input muted)")
+    }
+
+    /// Re-enable one input live: reuse the loaded core (or load the model
+    /// once) and configure just this lane. Sibling lanes keep running.
+    func startLane(_ source: AudioSource, language: SourceLanguage) async throws {
+        guard lanes[source] == nil else { return }
+        guard HardwareProfile.current().isAppleSilicon else {
+            lastError = Qwen3ASRError.appleSiliconRequired.localizedDescription
+            throw Qwen3ASRError.appleSiliconRequired
+        }
+        guard store.isDownloaded else {
+            lastError = Qwen3ASRError.modelNotDownloaded.localizedDescription
+            throw Qwen3ASRError.modelNotDownloaded
+        }
+        let core: QwenInferenceCore
+        if let existing = self.core {
+            core = existing
+        } else {
+            let fresh = makeCore()
+            self.core = fresh
+            do {
+                try await loadModel(fresh)
+            } catch {
+                shutdownCore()
+                lastError = error.localizedDescription
+                throw error
+            }
+            core = fresh
+        }
+        let generation = laneGenerations[source] ?? 0
+        laneBoxes.set(makeBox(source: source, core: core), for: source)
+        lanes[source] = LaneContext(mapper: TranscriberResultMapper(), stats: LaneStats(), generation: generation)
+        core.configureLane(source, hint: language.isoCode, generation: generation)
+        isRunning = true
+        lastError = nil
+        appLog("[Qwen3ASREngine] ✅ [\(source.rawValue)] lane started (input unmuted)")
+    }
+
     /// The model is multilingual (all 14 source languages): availability is
     /// engine-level, gated on the one-time download, not per-language assets.
     func languageAvailability() async -> [SourceLanguage: LanguageAvailability] {

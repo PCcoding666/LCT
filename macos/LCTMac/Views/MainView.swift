@@ -426,9 +426,13 @@ struct MainView: View {
                 systemLevel: viewModel.systemLevel,
                 micLevel: viewModel.micLevel,
                 sources: viewModel.captureSources,
+                enabledSources: viewModel.enabledCaptureSources,
                 isActive: viewModel.isCapturing && !viewModel.isPaused,
                 micDeviceName: viewModel.microphoneDeviceName,
-                micDeviceIsVirtual: viewModel.microphoneDeviceIsVirtual
+                micDeviceIsVirtual: viewModel.microphoneDeviceIsVirtual,
+                onToggleSource: { source, enabled in
+                    viewModel.setCaptureEnabled(enabled, for: source)
+                }
             )
 
             Text(viewModel.isCapturing
@@ -749,28 +753,35 @@ struct BlinkingCursor: View {
 struct AudioMetersView: View {
     let systemLevel: Float
     let micLevel: Float
+    /// Lanes actually running in the current capture session.
     let sources: [AudioSource]
+    /// Inputs enabled in settings (intent) — drives the mute switches.
+    let enabledSources: [AudioSource]
     let isActive: Bool
     var micDeviceName: String? = nil
     var micDeviceIsVirtual: Bool = false
+    var onToggleSource: (AudioSource, Bool) -> Void = { _, _ in }
 
     var body: some View {
-        // When idle (no capture session yet), preview the lanes implied by nothing —
-        // just show the system row greyed out so the slot doesn't jump around.
-        let lanes: [AudioSource] = sources.isEmpty ? [.system] : sources
+        // Both rows are always present so the mute switches never jump
+        // around: running lanes show live levels, muted lanes stay dimmed
+        // and can be switched back on at any time.
+        let lanes: [AudioSource] = [.system, .microphone]
 
         VStack(alignment: .leading, spacing: 3) {
             ForEach(lanes, id: \.self) { lane in
                 LaneMeterView(
                     lane: lane,
                     level: lane == .microphone ? micLevel : systemLevel,
-                    isActive: isActive,
+                    isRunning: isActive && sources.contains(lane),
+                    isEnabled: enabledSources.contains(lane),
                     deviceName: lane == .microphone ? micDeviceName : nil,
-                    deviceIsVirtual: lane == .microphone && micDeviceIsVirtual
+                    deviceIsVirtual: lane == .microphone && micDeviceIsVirtual,
+                    onToggle: { onToggleSource(lane, !enabledSources.contains(lane)) }
                 )
             }
         }
-        .frame(width: 150)
+        .frame(width: 170)
     }
 }
 
@@ -778,17 +789,32 @@ struct AudioMetersView: View {
 struct LaneMeterView: View {
     let lane: AudioSource
     let level: Float   // 0...1, normalized -60dB…0dB
-    let isActive: Bool
+    /// Whether the lane is delivering audio right now (live meter).
+    let isRunning: Bool
+    /// Whether the input is enabled in settings (mute-switch state).
+    let isEnabled: Bool
     var deviceName: String? = nil
     var deviceIsVirtual: Bool = false
+    var onToggle: () -> Void = {}
 
     private var tint: Color {
         lane == .microphone ? .orange : .cyan
     }
 
+    private var inputName: String {
+        lane == .microphone ? "microphone" : "system audio"
+    }
+
+    private var toggleIcon: String {
+        if lane == .microphone {
+            return isEnabled ? "mic.fill" : "mic.slash.fill"
+        }
+        return isEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill"
+    }
+
     /// dB readout for debugging ("-∞" when effectively silent)
     private var dBText: String {
-        guard isActive, level > 0.001 else { return "-∞" }
+        guard isRunning, level > 0.001 else { return "-∞" }
         let db = Int(level * 60 - 60)
         return "\(db)"
     }
@@ -796,13 +822,22 @@ struct LaneMeterView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 5) {
+                Button(action: onToggle) {
+                    Image(systemName: toggleIcon)
+                        .font(.system(size: 9))
+                        .foregroundStyle(isEnabled ? tint : Color.secondary.opacity(0.5))
+                        .frame(width: 12, alignment: .leading)
+                }
+                .buttonStyle(.borderless)
+                .help(isEnabled ? "Turn \(inputName) input off" : "Turn \(inputName) input on")
+
                 Text(lane.label)
                     .font(.system(size: 8, weight: .bold, design: .monospaced))
-                    .foregroundStyle(isActive ? tint : Color.secondary.opacity(0.5))
+                    .foregroundStyle(isRunning ? tint : Color.secondary.opacity(0.5))
                     .frame(width: 24, alignment: .leading)
 
                 GeometryReader { geo in
-                    let fill = geo.size.width * CGFloat(isActive ? max(0, min(level, 1)) : 0)
+                    let fill = geo.size.width * CGFloat(isRunning ? max(0, min(level, 1)) : 0)
                     ZStack(alignment: .leading) {
                         RoundedRectangle(cornerRadius: 2)
                             .fill(Color.white.opacity(0.08))

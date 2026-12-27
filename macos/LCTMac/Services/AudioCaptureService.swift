@@ -721,7 +721,86 @@ class AudioCaptureService: NSObject, ObservableObject, @unchecked Sendable {
 
         appLog("Audio capture stopped")
     }
-    
+
+    /// Stop one capture lane live (muting an input mid-session), leaving any
+    /// sibling lane running. When the last lane stops, `isCapturing` flips
+    /// false — the view model may keep its session open with every input
+    /// muted; `startLane(_:)` brings a lane back without a new session.
+    func stopLane(_ source: AudioSource) async {
+        switch source {
+        case .system:
+            systemAudioWatchdogTask?.cancel()
+            systemAudioWatchdogTask = nil
+            if let tap = systemAudioTap {
+                systemAudioTap = nil
+                tap.stop()
+            }
+            if let stream = stream {
+                do {
+                    try await stream.stopCapture()
+                } catch {
+                    appLog("[AudioCaptureService] Error stopping stream while muting system audio: \(error.localizedDescription)")
+                }
+                self.stream = nil
+                self.streamOutput = nil
+                self.videoOutput = nil
+            }
+            systemAudioBackend = .none
+            systemAudioTapFailure = nil
+        case .microphone:
+            teardownMicrophoneEngine()
+            micSilenceDetector.reset()
+        }
+        await MainActor.run {
+            activeSources.removeAll { $0 == source }
+            if source == .system {
+                systemLevel = 0
+            } else {
+                micLevel = 0
+            }
+            audioLevel = max(systemLevel, micLevel)
+            if activeSources.isEmpty {
+                isCapturing = false
+            }
+        }
+        appLog("[AudioCaptureService] [\(source.rawValue)] lane stopped (input muted)")
+    }
+
+    /// Start one capture lane live — the first lane of an all-muted session
+    /// or an addition to a running one. A lane that is already running is a
+    /// no-op. Permission checks mirror the whole-session start paths.
+    func startLane(_ source: AudioSource) async throws {
+        guard !isStarting, !isStopping else { return }
+        switch source {
+        case .system:
+            guard systemAudioTap == nil, stream == nil else { return }
+            try await startSystemAudioStream()
+            await MainActor.run {
+                isCapturing = true
+                lastError = nil
+                if !activeSources.contains(.system) {
+                    activeSources.insert(.system, at: 0)
+                }
+                systemLevel = 0
+            }
+        case .microphone:
+            guard audioEngine == nil else { return }
+            guard await Self.ensureMicrophonePermission() else {
+                throw AudioCaptureError.noMicrophonePermission
+            }
+            try startMicrophoneEngine()
+            await MainActor.run {
+                isCapturing = true
+                lastError = nil
+                if !activeSources.contains(.microphone) {
+                    activeSources.append(.microphone)
+                }
+                micLevel = 0
+            }
+        }
+        appLog("[AudioCaptureService] [\(source.rawValue)] lane started (input unmuted)")
+    }
+
     // MARK: - Handlers
 
     /// Meter ballistics: fast attack, slow decay (~0.05 per 66ms tick), so the

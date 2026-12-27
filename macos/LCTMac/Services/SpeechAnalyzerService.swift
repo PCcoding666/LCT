@@ -127,6 +127,16 @@ private final class LaneRegistry: @unchecked Sendable {
         _lanes[source] = lane
     }
 
+    /// Remove one lane atomically and return it so the caller can tear it
+    /// down outside the lock. Nil when the lane isn't registered.
+    func removeLane(for source: AudioSource) -> RecognitionLane? {
+        os_unfair_lock_lock(&_lock)
+        defer { os_unfair_lock_unlock(&_lock) }
+        let lane = _lanes[source]
+        _lanes[source] = nil
+        return lane
+    }
+
     /// Remove all lanes atomically and return them so the caller can tear
     /// them down outside the lock.
     func removeAllLanes() -> [RecognitionLane] {
@@ -568,6 +578,49 @@ extension SpeechAnalyzerService: SpeechRecognitionEngine {
         appLog("[SpeechAnalyzerService] [\(source.rawValue)] lane restart requested (language: \(language.rawValue))")
         stop()
         try await start(sources: [source], languages: [source: language])
+    }
+
+    /// Mute one input live: tear down just that lane's request and task,
+    /// leaving any sibling lane untouched. The VM flushes the lane's pending
+    /// draft as a caption, mirroring the language-restart path.
+    func stopLane(_ source: AudioSource) async {
+        guard let lane = laneRegistry.removeLane(for: source) else { return }
+        lane.sharedState.isRunning = false
+        lane.sharedState.request?.endAudio()
+        lane.task?.cancel()
+        lane.task = nil
+        lane.sharedState.request = nil
+        lane.lastTranscript = ""
+        if laneRegistry.allLanes.isEmpty {
+            isRunning = false
+        }
+        appLog("[SpeechAnalyzerService] [\(source.rawValue)] lane stopped (input muted)")
+    }
+
+    /// Re-enable one input live: authorization + recognizer checks identical
+    /// to start(), then a single fresh lane. The VM only calls this for a
+    /// lane that isn't running.
+    func startLane(_ source: AudioSource, language: SourceLanguage) async throws {
+        let status = await requestAuthorization()
+        guard status == .authorized else {
+            lastError = "Speech recognition permission not granted. Please enable it in System Settings."
+            throw SpeechAnalyzerError.notAuthorized
+        }
+        guard let recognizer = SFSpeechRecognizer(locale: language.locale), recognizer.isAvailable else {
+            lastError = "Speech recognizer is unavailable for \(language.displayName)."
+            throw SpeechAnalyzerError.recognizerUnavailable
+        }
+        guard recognizer.supportsOnDeviceRecognition else {
+            lastError = "On-device speech recognition is not available for \(language.displayName)."
+            throw SpeechAnalyzerError.onDeviceRecognitionUnavailable
+        }
+        if laneRegistry.lane(for: source) != nil {
+            await stopLane(source)
+        }
+        startLane(source: source, recognizer: recognizer)
+        isRunning = true
+        lastError = nil
+        appLog("[SpeechAnalyzerService] ✅ [\(source.rawValue)] lane started (input unmuted)")
     }
 
     /// The legacy engine never downloads models: a language with an on-device

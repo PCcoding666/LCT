@@ -38,6 +38,10 @@ final class SystemAudioNoticeTests: XCTestCase {
 
         func restartLane(_ source: AudioSource, language: SourceLanguage) async throws {}
 
+        func stopLane(_ source: AudioSource) async {}
+
+        func startLane(_ source: AudioSource, language: SourceLanguage) async throws {}
+
         func languageAvailability() async -> [SourceLanguage: LanguageAvailability] { [:] }
 
         nonisolated func appendAudioBuffer(_ buffer: AVAudioPCMBuffer, source: AudioSource) {}
