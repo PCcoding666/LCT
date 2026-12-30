@@ -77,6 +77,16 @@ protocol SpeechRecognitionEngine: AnyObject, Sendable {
     /// what happened, and the error is rethrown.
     func restartLane(_ source: AudioSource, language: SourceLanguage) async throws
 
+    /// Stop one lane live (muting an input mid-session), flushing its pending
+    /// results, while every other lane keeps running. A lane that isn't
+    /// running is a no-op.
+    func stopLane(_ source: AudioSource) async
+
+    /// Start one lane live while the engine's other lanes keep running —
+    /// re-enabling a muted input mid-session. On failure the lane stays
+    /// stopped, `lastError` describes what happened, and the error is rethrown.
+    func startLane(_ source: AudioSource, language: SourceLanguage) async throws
+
     /// On-device availability of every source language on this device (which
     /// languages the language menu lists, and which need a model download).
     func languageAvailability() async -> [SourceLanguage: LanguageAvailability]

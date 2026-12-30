@@ -625,8 +625,7 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
 
     // MARK: - Recognition control
 
-    func start(sources: [AudioSource], languages: [AudioSource: SourceLanguage]) async throws {
-        appLog("[Qwen3ASREngine] start() called for lanes: \(sources.map { $0.rawValue })")
+    private func readyCore() async throws -> QwenInferenceCore {
         guard HardwareProfile.current().isAppleSilicon else {
             lastError = Qwen3ASRError.appleSiliconRequired.localizedDescription
             throw Qwen3ASRError.appleSiliconRequired
@@ -636,27 +635,25 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
             throw Qwen3ASRError.modelNotDownloaded
         }
 
-        if isRunning {
-            await stop()
-        }
-
         // Larger Macs keep a warm core. A small Mac releases it at stop.
-        let core: QwenInferenceCore
-        if let existing = self.core {
-            core = existing
-        } else {
-            let fresh = makeCore()
-            self.core = fresh
-            fresh.setPreviewMode(previewMode)
-            do {
-                try await loadModel(fresh)
-            } catch {
-                shutdownCore()
-                lastError = error.localizedDescription
-                throw error
-            }
-            core = fresh
+        if let core { return core }
+        let fresh = makeCore()
+        core = fresh
+        fresh.setPreviewMode(previewMode)
+        do {
+            try await loadModel(fresh)
+            return fresh
+        } catch {
+            if core === fresh { shutdownCore() }
+            lastError = error.localizedDescription
+            throw error
         }
+    }
+
+    func start(sources: [AudioSource], languages: [AudioSource: SourceLanguage]) async throws {
+        appLog("[Qwen3ASREngine] start() called for lanes: \(sources.map { $0.rawValue })")
+        if isRunning { await stop() }
+        let core = try await readyCore()
 
         for source in sources {
             let language = languages[source] ?? currentLanguage
@@ -750,6 +747,49 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
         core.configureLane(source, hint: language.isoCode, generation: generation)
         laneBoxes.set(makeBox(source: source, generation: generation, core: core), for: source)
         appLog("[Qwen3ASREngine] ✅ [\(source.rawValue)] lane restarted (language: \(language.rawValue))")
+    }
+
+    /// Mute one input live: flush the lane's open segment, then drop just
+    /// this lane's box and core state. Sibling lanes keep recognizing.
+    func stopLane(_ source: AudioSource) async {
+        guard let lane = lanes[source] else { return }
+        // A language restart may already have advanced the operation
+        // counter. Keep accepting the old lane's final while it drains.
+        let operation = (laneGenerations[source] ?? 0) + 1
+        laneGenerations[source] = operation
+        let box = laneBoxes.box(for: source)
+        box?.finishInput()
+        if let core {
+            core.flushLane(source, generation: lane.generation)
+            let drained = await waitForIdle(core, timeout: box?.drainTimeout ?? .seconds(2))
+            guard laneGenerations[source] == operation, lanes[source]?.generation == lane.generation else { return }
+            if !drained {
+                reportLaneError(source, message: "Qwen3-ASR could not finish before muting. The last words may be missing.")
+            }
+        }
+        updateBacklog(source, behind: false)
+        laneBoxes.remove(for: source)
+        core?.removeLane(source)
+        lastSessionStats[source] = lanes[source]?.stats
+        lanes[source] = nil
+        if lanes.isEmpty {
+            isRunning = false
+        }
+        appLog("[Qwen3ASREngine] [\(source.rawValue)] lane stopped (input muted)")
+    }
+
+    /// Re-enable one input live: reuse the loaded core (or load the model
+    /// once) and configure just this lane. Sibling lanes keep running.
+    func startLane(_ source: AudioSource, language: SourceLanguage) async throws {
+        guard lanes[source] == nil else { return }
+        let core = try await readyCore()
+        let generation = laneGenerations[source] ?? 0
+        lanes[source] = LaneContext(mapper: TranscriberResultMapper(), stats: LaneStats(), generation: generation)
+        core.configureLane(source, hint: language.isoCode, generation: generation)
+        laneBoxes.set(makeBox(source: source, generation: generation, core: core), for: source)
+        isRunning = true
+        lastError = nil
+        appLog("[Qwen3ASREngine] ✅ [\(source.rawValue)] lane started (input unmuted)")
     }
 
     /// The model is multilingual (all 14 source languages): availability is

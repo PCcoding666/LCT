@@ -4,6 +4,51 @@ import os
 @testable import LCTMac
 
 final class QwenRuntimeTests: XCTestCase {
+    /// Opt-in local integration check. The same speech file drives both
+    /// lanes, without opening any input device or contacting Ollama.
+    @MainActor
+    func testLiveMute_QwenDrainsAndRestartsOnlySelectedInput() async throws {
+        guard let path = ProcessInfo.processInfo.environment["LCT_MUTE_TEST_AUDIO"], !path.isEmpty else {
+            throw XCTSkip("Set LCT_MUTE_TEST_AUDIO to a short English speech fixture.")
+        }
+        let (audio, _) = try SelfTestAudio.loadAndConvert(url: URL(fileURLWithPath: path))
+        let chunks = SelfTestAudio.chunk(audio)
+        let engine = Qwen3ASREngine(language: .english)
+        var finals: [AudioSource: Int] = [:]
+        engine.onTranscription = { result in
+            if !result.isVolatile { finals[result.source, default: 0] += 1 }
+        }
+        func feed(_ sources: [AudioSource]) async throws {
+            let clock = ContinuousClock()
+            let start = clock.now
+            for (i, chunk) in chunks.enumerated() {
+                try await clock.sleep(until: start + .seconds(Double(i) * SelfTestAudio.chunkDuration))
+                for source in sources { engine.appendAudioBuffer(chunk, source: source) }
+            }
+        }
+
+        try await engine.start(sources: [.system, .microphone], languages: [:])
+        do {
+            try await feed([.microphone])
+            await engine.stopLane(.microphone)
+            let before = finals[.microphone, default: 0]
+            XCTAssertGreaterThan(before, 0)
+            XCTAssertEqual(Set(engine.statsSnapshot().keys), [.system])
+            try await feed([.system, .microphone])
+            await engine.stopLane(.system)
+            XCTAssertGreaterThan(finals[.system, default: 0], 0)
+            XCTAssertEqual(finals[.microphone, default: 0], before)
+            try await engine.startLane(.microphone, language: .english)
+            try await feed([.microphone])
+            await engine.stop()
+            XCTAssertGreaterThan(finals[.microphone, default: 0], before)
+            XCTAssertTrue(engine.laneErrorDescriptions.values.allSatisfy { $0.isEmpty })
+        } catch {
+            await engine.stop()
+            throw error
+        }
+    }
+
     func testMemoryBudget_SmallMac_ReducesOnlySpareCacheAndReleasesAtStop() {
         let small = QwenRuntimeBudget(physicalMemory: 16 << 30)
         let large = QwenRuntimeBudget(physicalMemory: 24 << 30)
