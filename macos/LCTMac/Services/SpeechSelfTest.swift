@@ -13,6 +13,12 @@ import AppKit
 /// silence padding on both ends) and writes a JSON report, then terminates.
 /// Never starts audio capture and never prompts for permission.
 struct SpeechSelfTestOptions: Equatable {
+    /// SwiftUI can create the main scene before the app delegate returns
+    /// from launch. Keep both diagnostic paths independent of Ollama.
+    static func isDiagnosticLaunch(_ arguments: [String]) -> Bool {
+        parse(arguments: arguments) != nil || SpeechDualSelfTestOptions.parse(arguments: arguments) != nil
+    }
+
     let audioPath: String
     let localeIdentifier: String
     let outputPath: String
@@ -461,9 +467,13 @@ final class SpeechSelfTestRunner {
         try await engine.start(sources: [.system], languages: [.system: language])
         appLog("[SpeechSelfTest] Engine \(kind.rawValue): feeding \(chunks.count) chunks in real time (~\(chunks.count / 50)s of audio)...")
 
-        for chunk in chunks {
+        // Anchor every frame to the audio timeline. A relative sleep on
+        // every iteration adds scheduler delays to the entire recording.
+        let clock = ContinuousClock()
+        let start = clock.now
+        for (i, chunk) in chunks.enumerated() {
+            try? await clock.sleep(until: start + .seconds(Double(i) * SelfTestAudio.chunkDuration))
             engine.appendAudioBuffer(chunk, source: .system)
-            try? await Task.sleep(nanoseconds: UInt64(SelfTestAudio.chunkDuration * 1_000_000_000))
         }
 
         // Let recognition settle: up to 5s, or break early once results have
@@ -578,10 +588,12 @@ final class SpeechDualSelfTestRunner {
         )
         appLog("[SpeechSelfTest] Dual (\(kind.rawValue)): feeding \(schedule.totalChunks) chunk pairs in real time (~\(schedule.totalChunks / 50)s)...")
 
+        let clock = ContinuousClock()
+        let start = clock.now
         for i in 0 ..< schedule.totalChunks {
+            try? await clock.sleep(until: start + .seconds(Double(i) * SelfTestAudio.chunkDuration))
             engine.appendAudioBuffer(laneA[i], source: .system)
             engine.appendAudioBuffer(laneB[i], source: .microphone)
-            try? await Task.sleep(nanoseconds: UInt64(SelfTestAudio.chunkDuration * 1_000_000_000))
         }
 
         // Let recognition settle (same policy as the single-lane self-test).

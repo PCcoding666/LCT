@@ -299,7 +299,9 @@ struct MainView: View {
                             emptyState
                         } else {
                             ForEach(viewModel.segments) { segment in
-                                TranscriptSegmentRow(segment: segment)
+                                TranscriptSegmentRow(segment: segment, retry: {
+                                    viewModel.retryTranslation(id: segment.id)
+                                })
                                     .id(segment.id)
                             }
                         }
@@ -640,6 +642,7 @@ struct MainView: View {
 @MainActor
 struct TranscriptSegmentRow: View {
     let segment: TranslationSegment
+    var retry: (() -> Void)? = nil
 
     private static let timeFormat = Date.FormatStyle(date: .omitted, time: .standard)
 
@@ -706,9 +709,16 @@ struct TranscriptSegmentRow: View {
                 .font(HUD.mono(.caption2))
                 .foregroundStyle(.orange)
         case .failed:
-            Text(segment.translatedText)
-                .font(HUD.mono(.caption2))
-                .foregroundStyle(.red)
+            HStack {
+                Text(segment.translatedText)
+                    .font(HUD.mono(.caption2))
+                    .foregroundStyle(.red)
+                if let retry {
+                    Button("Retry", action: retry)
+                        .controlSize(.small)
+                        .help("Translate this caption again with the current settings")
+                }
+            }
         default:
             EmptyView()
         }

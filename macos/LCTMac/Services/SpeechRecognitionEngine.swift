@@ -116,19 +116,12 @@ enum SpeechEngineSelection {
         transcriberEngineAvailable ? .speechTranscriber : .sfSpeechRecognizer
     }
 
-    /// Resolve the user's engine preference against what this device can
-    /// actually run. Qwen3 requires the preference, Apple Silicon, and a
-    /// completed model download; anything missing falls back to the Apple
-    /// engines so capture never dead-ends on an unavailable opt-in.
+    /// The user's choice is stable even if a model is missing. Validate
+    /// availability before acquiring permissions or starting either service.
     static func resolveKind(
-        preference: SpeechEnginePreference,
-        qwen3Available: Bool,
-        transcriberEngineAvailable: Bool
+        preference: SpeechEnginePreference, transcriberEngineAvailable: Bool
     ) -> SpeechEngineKind {
-        if preference == .qwen3, qwen3Available {
-            return .qwen3ASR
-        }
-        return engineKind(transcriberEngineAvailable: transcriberEngineAvailable)
+        preference == .qwen3 ? .qwen3ASR : engineKind(transcriberEngineAvailable: transcriberEngineAvailable)
     }
 
     /// Restrict requested capture lanes to what the engine can actually run.

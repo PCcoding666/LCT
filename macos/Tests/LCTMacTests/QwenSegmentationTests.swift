@@ -79,7 +79,7 @@ final class QwenSegmentationTests: XCTestCase {
         var mapper = TranscriberResultMapper()
         let segmenter = CaptionSegmenter(forceCutLength: 500, eagerCutMinLength: 400, quietCutInterval: 100)
 
-        // A 10s force-split emits a final mid-speech; the continuation is a
+        // A forced split emits a final mid-speech; the continuation is a
         // new utterance with a new id.
         let part1 = try XCTUnwrap(makeResult(&mapper, text: "This is a long utterance", isFinal: true))
         let r1 = segmenter.process(result: part1)

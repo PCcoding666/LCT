@@ -5,6 +5,86 @@ import os
 import AudioCommon
 import Qwen3ASR
 import SpeechVAD
+import MLX
+
+/// Keep the live lane and offline timing replays on the same VAD and preview policy.
+enum QwenCaptionTiming {
+    /// Allow a long sentence to finish, while bounding re-decoding work.
+    static let maximumDuration: Float = 14
+    static let maximumSamples = Int(maximumDuration) * 16_000
+
+    /// Expose the pause already being evaluated by Silero without a
+    /// second model call. Each lane owns its own activity and VAD state.
+    final class Activity: StreamingVADProvider {
+        private let provider: any StreamingVADProvider
+        private(set) var isQuiet = true
+        private var processed = 0
+        private var quietStart = 0
+        private var lastPause: Int?
+        var inputSampleRate: Int { provider.inputSampleRate }
+        var chunkSize: Int { provider.chunkSize }
+
+        init(_ provider: any StreamingVADProvider) {
+            self.provider = provider
+        }
+
+        func processChunk(_ samples: [Float]) -> Float {
+            let score = provider.processChunk(samples)
+            if !isQuiet && score < VADConfig.sileroDefault.offset {
+                quietStart = processed
+                isQuiet = true
+            }
+            if isQuiet && score >= VADConfig.sileroDefault.onset {
+                // Remember the middle of a hesitation, not a breath
+                // inside a single word. Use it only at the hard limit.
+                if processed - quietStart >= 5 * chunkSize {
+                    lastPause = (quietStart + processed) / 2
+                }
+                isQuiet = false
+            }
+            processed += chunkSize
+            return score
+        }
+
+        /// Only force a split after 14 s. Look back up to two seconds
+        /// for a pause. The buffered suffix belongs to the next window.
+        func splitPoint(start: Int) -> Int? {
+            let limit = start + maximumSamples
+            guard processed >= limit else { return nil }
+            if isQuiet && quietStart <= limit { return limit }
+            if let lastPause, (limit - 2 * inputSampleRate...limit).contains(lastPause) {
+                return lastPause
+            }
+            return limit
+        }
+
+        func resetState() {
+            provider.resetState()
+            processed = 0
+            lastPause = nil
+            quietStart = 0
+            isQuiet = true
+        }
+    }
+
+    static func makeDetector(provider: any StreamingVADProvider) -> StreamingVADProcessor {
+        // The 100 ms Silero default closes on ordinary pauses between words.
+        // Keep the audio together through short hesitations, without merging
+        // the already-translated rows of separate speakers or turns.
+        var config = VADConfig.sileroDefault
+        // One additional 32 ms frame leaves short within-clause pauses
+        // open, while keeping confirmation below 450 ms.
+        config.minSilenceDuration = 0.41
+        return StreamingVADProcessor(provider: provider, config: config)
+    }
+
+    static func shouldPreview(start: Float, last: Float, now: Float) -> Bool {
+        // Spend less time waiting for the first draft, but don't double the
+        // steady-state cost of re-decoding the growing audio window.
+        let frames = Int(((now - last) / 0.032).rounded())
+        return frames >= (last == start ? 16 : 32)
+    }
+}
 
 enum Qwen3ASRError: LocalizedError, Equatable {
     case modelNotDownloaded
@@ -29,54 +109,90 @@ enum Qwen3ASRError: LocalizedError, Equatable {
 /// Lane state shared between the MainActor (start/stop) and the audio threads
 /// (appendAudioBuffer). Audio threads only copy samples in; all VAD/ASR work
 /// happens on the inference loop. Lock-protected, non-blocking.
-private final class QwenLaneBox: @unchecked Sendable {
-    let source: AudioSource
-    /// Signals the inference loop that new audio is queued. Captures the core
-    /// weakly so a box never keeps a torn-down engine alive.
-    private let onAppend: @Sendable () -> Void
-    private var _lock = os_unfair_lock()
-    private var _pending: [Float] = []
-    private var _isActive = true
-    /// Bound memory if inference stalls: ~30s of 16kHz audio, oldest dropped.
-    private static let maxPendingSamples = 480_000
-
-    init(source: AudioSource, onAppend: @escaping @Sendable () -> Void) {
-        self.source = source
-        self.onAppend = onAppend
+final class QwenLaneBox: @unchecked Sendable {
+    enum Signal: Equatable, Sendable {
+        case ready
+        case backlog(Bool)
+        case overflow
     }
 
-    /// Called from realtime audio threads. The pipeline delivers 16kHz mono
-    /// Float32 non-interleaved buffers.
-    func append(_ buffer: AVAudioPCMBuffer) {
-        os_unfair_lock_lock(&_lock)
-        guard _isActive, let channel = buffer.floatChannelData?[0] else {
-            os_unfair_lock_unlock(&_lock)
-            return
+    let generation: Int
+    /// The handler just yields to an AsyncStream, never touching this box.
+    private let signal: @Sendable (Signal) -> Void
+    private let lock = OSAllocatedUnfairLock(initialState: State())
+    private struct State {
+        var pending: [Float] = []
+        var inFlight = 0
+        var behind = false
+        var overflow = false
+        var acceptingInput = true
+    }
+
+    private static let maxPendingSamples = 30 * 16_000
+
+    init(generation: Int, signal: @escaping @Sendable (Signal) -> Void) {
+        self.generation = generation
+        self.signal = signal
+    }
+
+    var isBehind: Bool { lock.withLock { $0.behind } }
+    /// Do not start GPU work on a stale partial when a fresher
+    /// half-second of audio has already arrived during the last decode.
+    var canPreview: Bool { lock.withLock { $0.acceptingInput && $0.pending.count < 8_000 } }
+
+    /// At stop, allow extra time only for audio already waiting on the GPU.
+    var drainTimeout: Duration {
+        lock.withLock { state in
+            let seconds = (state.inFlight + state.pending.count) / 16_000
+            return .seconds(2 + min(4, seconds))
         }
-        let count = Int(buffer.frameLength)
-        if count > 0 {
-            _pending.append(contentsOf: UnsafeBufferPointer(start: channel, count: count))
-            if _pending.count > Self.maxPendingSamples {
-                _pending.removeFirst(_pending.count - Self.maxPendingSamples)
+    }
+
+    /// At most one queued wake per lane. Keep counting the batch currently
+    /// being decoded until it really completes, even if the GPU is stalled.
+    func append(_ buffer: AVAudioPCMBuffer) {
+        guard buffer.frameLength > 0 else { return }
+        lock.withLock { state in
+            guard state.acceptingInput, let channel = buffer.floatChannelData?[0] else { return }
+            let wake = state.pending.isEmpty
+            let count = Int(buffer.frameLength)
+            let accepted = min(count, Self.maxPendingSamples - state.pending.count)
+            state.pending.append(contentsOf: UnsafeBufferPointer(start: channel, count: accepted))
+            if wake { signal(.ready) }
+            if !state.behind && state.pending.count + state.inFlight >= 10 * 16_000 {
+                state.behind = true
+                signal(.backlog(true))
+            }
+            if accepted < count && !state.overflow {
+                // Keep FIFO order and avoid shifting a 30s array on every frame.
+                state.overflow = true
+                signal(.overflow)
             }
         }
-        os_unfair_lock_unlock(&_lock)
-        onAppend()
     }
 
-    /// Stop accepting new audio. takePending() still drains what is queued.
     func finishInput() {
-        os_unfair_lock_lock(&_lock)
-        defer { os_unfair_lock_unlock(&_lock) }
-        _isActive = false
+        lock.withLock { $0.acceptingInput = false }
     }
 
     func takePending() -> [Float] {
-        os_unfair_lock_lock(&_lock)
-        defer { os_unfair_lock_unlock(&_lock) }
-        let samples = _pending
-        _pending = []
-        return samples
+        lock.withLock { state in
+            let samples = state.pending
+            state.pending = []
+            state.inFlight = samples.count
+            state.overflow = false
+            return samples
+        }
+    }
+
+    func didProcessBatch() {
+        lock.withLock { state in
+            state.inFlight = 0
+            if state.behind && state.pending.count < 16_000 {
+                state.behind = false
+                signal(.backlog(false))
+            }
+        }
     }
 }
 
@@ -119,17 +235,19 @@ private final class LockedQwenLaneBoxes: @unchecked Sendable {
 private final class QwenInferenceCore: @unchecked Sendable {
     enum Command {
         case load
+        case previewMode(QwenRuntimeBudget.PreviewMode)
         case configureLane(AudioSource, hint: String?, generation: Int)
         case removeLane(AudioSource)
-        case audioAvailable
+        case audioAvailable(AudioSource, generation: Int)
         case flushLane(AudioSource, generation: Int)
-        case ping
+        case ping(QwenDrainFence)
     }
 
     enum Event {
         case ready
         case loadFailed(String)
-        case pong
+        case pong(QwenDrainFence)
+        case backlog(AudioSource, generation: Int, behind: Bool)
         case transcript(source: AudioSource, generation: Int, text: String, isFinal: Bool, start: TimeInterval, end: TimeInterval)
         case laneError(source: AudioSource, generation: Int, message: String)
     }
@@ -137,6 +255,7 @@ private final class QwenInferenceCore: @unchecked Sendable {
     /// Per-lane inference state, confined to the command loop.
     private struct LaneState {
         let processor: StreamingVADProcessor
+        let activity: QwenCaptionTiming.Activity
         var hint: String?
         var generation: Int
         /// Rolling audio window: the current segment when speech is active,
@@ -151,17 +270,19 @@ private final class QwenInferenceCore: @unchecked Sendable {
         var segmentStart: Int?
         var segmentStartTime: Float = 0
         var lastPartialTime: Float = 0
+        var retryEmptyPreview = false
+        var slowPreview = false
     }
 
+    private let budget = QwenRuntimeBudget()
     private let store: QwenModelStore
     private let boxes: LockedQwenLaneBoxes
     private let commands: AsyncStream<Command>.Continuation
     private let events: AsyncStream<Event>.Continuation
     private var loopTask: Task<Void, Never>?
 
-    /// Force-split long utterances so a single GPU job stays bounded.
-    private static let maxSegmentDuration: Float = 10
-    private static let partialInterval: Float = 1
+    // Read and written only on the command loop that owns the model.
+    private var previewMode: QwenRuntimeBudget.PreviewMode = .normal
     private static let idleHistorySamples = 16_000
 
     init(
@@ -181,16 +302,29 @@ private final class QwenInferenceCore: @unchecked Sendable {
         }
     }
 
+    func setPreviewMode(_ mode: QwenRuntimeBudget.PreviewMode) { commands.yield(.previewMode(mode)) }
     func requestLoad() { commands.yield(.load) }
     func configureLane(_ source: AudioSource, hint: String?, generation: Int) {
         commands.yield(.configureLane(source, hint: hint, generation: generation))
     }
     func removeLane(_ source: AudioSource) { commands.yield(.removeLane(source)) }
-    func audioAvailable() { commands.yield(.audioAvailable) }
+    func notify(_ signal: QwenLaneBox.Signal, source: AudioSource, generation: Int) {
+        switch signal {
+        case .ready:
+            commands.yield(.audioAvailable(source, generation: generation))
+        case .backlog(let behind):
+            events.yield(.backlog(source, generation: generation, behind: behind))
+        case .overflow:
+            events.yield(.laneError(
+                source: source, generation: generation,
+                message: "Qwen3-ASR could not keep up. Some audio was lost after 30 seconds of backlog. Free memory or select Apple in Settings."
+            ))
+        }
+    }
     func flushLane(_ source: AudioSource, generation: Int) {
         commands.yield(.flushLane(source, generation: generation))
     }
-    func ping() { commands.yield(.ping) }
+    func ping(_ fence: QwenDrainFence) { commands.yield(.ping(fence)) }
 
     /// End the command loop and release the model. Safe from any thread.
     func shutdown() {
@@ -204,17 +338,23 @@ private final class QwenInferenceCore: @unchecked Sendable {
         var model: Qwen3ASRModel?
         var baseVAD: SileroVADModel?
         var lanes: [AudioSource: LaneState] = [:]
+        if let limit = budget.cacheLimit { QwenCacheBudget.acquire(limit) }
         defer {
             // Lane VAD streams share the base model's weights; unloading the
             // base once releases them all.
+            lanes.removeAll()
             baseVAD?.unload()
             model?.unload()
+            if let limit = budget.cacheLimit { QwenCacheBudget.release(limit) }
         }
 
         for await command in stream {
             if Task.isCancelled { break }
             do {
                 switch command {
+                case .previewMode(let mode):
+                    previewMode = mode
+                    if mode != .normal { MLX.Memory.clearCache() }
                 case .load:
                     do {
                         let loaded = try await Qwen3ASRModel.fromPretrained(
@@ -229,7 +369,11 @@ private final class QwenInferenceCore: @unchecked Sendable {
                         )
                         // Warm up the Metal pipeline so the first real utterance
                         // doesn't pay JIT compilation latency.
-                        _ = loaded.transcribe(audio: [Float](repeating: 0, count: 16_000), sampleRate: 16_000)
+                        _ = try loaded.transcribeCheckingCancellation(
+                            audio: [Float](repeating: 0, count: 8_192), sampleRate: 16_000,
+                            options: Qwen3DecodingOptions(maxTokens: 2)
+                        )
+                        if budget.cacheLimit != nil { MLX.Memory.clearCache() }
                         model = loaded
                         baseVAD = vad
                         events.yield(.ready)
@@ -238,18 +382,18 @@ private final class QwenInferenceCore: @unchecked Sendable {
                     }
                 case .configureLane(let source, let hint, let generation):
                     guard let baseVAD else { break }
+                    let activity = QwenCaptionTiming.Activity(baseVAD.makeIndependentStream())
                     lanes[source] = LaneState(
-                        processor: StreamingVADProcessor(model: baseVAD.makeIndependentStream(), config: .sileroDefault),
+                        processor: QwenCaptionTiming.makeDetector(provider: activity),
+                        activity: activity,
                         hint: hint,
                         generation: generation
                     )
                 case .removeLane(let source):
                     lanes[source] = nil
-                case .audioAvailable:
-                    guard let model else { break }
-                    for source in lanes.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
-                        try drainLane(source, model: model, lanes: &lanes)
-                    }
+                case .audioAvailable(let source, let generation):
+                    guard let model, lanes[source]?.generation == generation else { break }
+                    try drainLane(source, model: model, lanes: &lanes)
                 case .flushLane(let source, let generation):
                     guard let model, var state = lanes[source], state.generation == generation else { break }
                     try drainLane(source, model: model, lanes: &lanes)
@@ -267,8 +411,8 @@ private final class QwenInferenceCore: @unchecked Sendable {
                         }
                     }
                     lanes[source] = state
-                case .ping:
-                    events.yield(.pong)
+                case .ping(let fence):
+                    events.yield(.pong(fence))
                 }
             } catch is CancellationError {
                 break
@@ -284,50 +428,57 @@ private final class QwenInferenceCore: @unchecked Sendable {
     /// Rethrows CancellationError so the command loop exits; other errors
     /// become lane-scoped events and leave the lane usable.
     private func drainLane(_ source: AudioSource, model: Qwen3ASRModel, lanes: inout [AudioSource: LaneState]) throws {
-        guard var state = lanes[source], let box = boxes.box(for: source) else { return }
+        guard let box = boxes.box(for: source), lanes[source]?.generation == box.generation,
+              var state = lanes.removeValue(forKey: source) else { return }
+        defer {
+            lanes[source] = state
+            box.didProcessBatch()
+        }
         let samples = box.takePending()
-        guard !samples.isEmpty else { return }
-
-        state.history.append(contentsOf: samples)
-        state.fedSamples += samples.count
-
-        do {
-            for event in state.processor.process(samples: samples) {
+        // A stalled GPU can leave many seconds queued. Advance VAD in
+        // bounded steps to keep inference windows short while catching up.
+        let step = 5_120 // ten 32 ms Silero frames
+        for offset in stride(from: 0, to: samples.count, by: step) {
+            try Task.checkCancellation()
+            let end = min(offset + step, samples.count)
+            let batch = samples.count <= step ? samples : Array(samples[offset..<end])
+            state.history.append(contentsOf: batch)
+            state.fedSamples += batch.count
+            for event in state.processor.process(samples: batch) {
                 switch event {
                 case .speechStarted(let time):
                     state.segmentStart = max(0, Int(time * 16_000))
                     state.segmentStartTime = time
                     state.lastPartialTime = time
+                    state.retryEmptyPreview = false
                 case .speechEnded(let segment):
                     try closeSegment(source, segmentEnd: segment.endTime, model: model, state: &state)
                 }
             }
 
-            if state.segmentStart != nil {
-                let currentTime = state.processor.currentTime
-                if currentTime - state.segmentStartTime >= Self.maxSegmentDuration {
-                    // Force-split: close this segment and continue speech as
-                    // a new one so a single GPU job stays bounded.
-                    try transcribeSegment(source, endSample: state.fedSamples, endTime: currentTime, isFinal: true, model: model, state: &state)
-                    state.segmentStart = state.fedSamples
-                    state.segmentStartTime = currentTime
-                    state.lastPartialTime = currentTime
-                } else if currentTime - state.lastPartialTime >= Self.partialInterval,
-                          let start = state.segmentStart, state.fedSamples - start >= 8_000 {
-                    try transcribeSegment(source, endSample: state.fedSamples, endTime: currentTime, isFinal: false, model: model, state: &state)
-                    state.lastPartialTime = currentTime
+            if let start = state.segmentStart {
+                let now = state.processor.currentTime
+                if let cut = state.activity.splitPoint(start: start) {
+                    let boundary = Float(cut) / 16_000
+                    try transcribeSegment(source, endSample: cut, endTime: boundary, isFinal: true, model: model, state: &state)
+                    state.segmentStart = cut
+                    state.segmentStartTime = boundary
+                    state.lastPartialTime = boundary
+                    state.retryEmptyPreview = false
+                } else if end == samples.count, box.canPreview, state.fedSamples - start >= 8_000,
+                          !state.activity.isQuiet || state.lastPartialTime == state.segmentStartTime,
+                          budget.shouldPreview(start: state.segmentStartTime, last: state.lastPartialTime,
+                                               now: now, behind: box.isBehind, mode: previewMode,
+                                               retryEmpty: state.retryEmptyPreview, slow: state.slowPreview) {
+                    state.retryEmptyPreview = false
+                    let began = ContinuousClock.now
+                    try transcribeSegment(source, endSample: state.fedSamples, endTime: now, isFinal: false, model: model, state: &state)
+                    state.slowPreview = began.duration(to: .now) >= .milliseconds(750)
+                    state.lastPartialTime = now
                 }
             }
-        } catch is CancellationError {
             trimHistory(&state)
-            lanes[source] = state
-            throw CancellationError()
-        } catch {
-            events.yield(.laneError(source: source, generation: state.generation, message: error.localizedDescription))
         }
-
-        trimHistory(&state)
-        lanes[source] = state
     }
 
     /// Close the active segment at a VAD-detected end and emit its final.
@@ -359,11 +510,25 @@ private final class QwenInferenceCore: @unchecked Sendable {
         let upper = min(endSample - state.historyStart, state.history.count)
         guard lower < upper else { return }
         let audio = Array(state.history[lower..<upper])
-        let text = try model.transcribeCheckingCancellation(
-            audio: audio,
-            sampleRate: 16_000,
-            options: Qwen3DecodingOptions(language: state.hint)
-        )
+        let text: String
+        do {
+            text = try model.transcribeCheckingCancellation(
+                audio: audio, sampleRate: 16_000,
+                options: Qwen3DecodingOptions(language: state.hint)
+            )
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // One failed decode must not discard later speech in this batch.
+            events.yield(.laneError(source: source, generation: state.generation, message: error.localizedDescription))
+            return
+        }
+        // A first half-second can contain only a breath. Retry just
+        // that empty decode once, without changing steady-state cadence.
+        if !isFinal && state.lastPartialTime == state.segmentStartTime && !TextUtils.hasSpeechContent(text) {
+            state.retryEmptyPreview = true
+            return
+        }
         events.yield(.transcript(
             source: source,
             generation: state.generation,
@@ -387,8 +552,8 @@ private final class QwenInferenceCore: @unchecked Sendable {
 /// Speech recognition engine backed by the downloadable Qwen3-ASR-1.7B MLX
 /// model (Apple Silicon only). One shared model serves both capture lanes;
 /// per-lane Silero VAD streams segment speech, and a single inference loop
-/// serializes all GPU work. Partials re-transcribe the growing segment about
-/// once a second; finals land on VAD end-of-speech or a 10s force-split.
+/// serializes GPU work. Drafts use a lower cadence on small Macs. Finals
+/// land on VAD end-of-speech or a 14s force-split.
 @MainActor
 final class Qwen3ASREngine: SpeechRecognitionEngine {
     // MARK: - SpeechRecognitionEngine
@@ -397,6 +562,13 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
     @Published private(set) var lastError: String?
     @Published private(set) var currentLanguage: SourceLanguage
     var onTranscription: ((TranscriptionResult) -> Void)?
+    var onBacklogChanged: ((Bool) -> Void)?
+    var previewMode: QwenRuntimeBudget.PreviewMode = .normal {
+        didSet {
+            if oldValue != previewMode { core?.setPreviewMode(previewMode) }
+        }
+    }
+    private var backloggedLanes: Set<AudioSource> = []
     /// Never fires: the Qwen model is downloaded explicitly in Settings, not
     /// implicitly on first use.
     var onModelDownloadStatus: ((SourceLanguage?) -> Void)?
@@ -427,7 +599,6 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
     private var eventTask: Task<Void, Never>?
     private var loadContinuation: CheckedContinuation<Void, Error>?
     private var loadError: Error?
-    private var idleContinuation: CheckedContinuation<Void, Never>?
 
     init(language: SourceLanguage = .english, store: QwenModelStore = .default) {
         self.currentLanguage = language
@@ -469,14 +640,14 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
             await stop()
         }
 
-        // Reuse the running core (model stays loaded across stop/start for a
-        // fast restart); only a fresh or torn-down core pays the load cost.
+        // Larger Macs keep a warm core. A small Mac releases it at stop.
         let core: QwenInferenceCore
         if let existing = self.core {
             core = existing
         } else {
             let fresh = makeCore()
             self.core = fresh
+            fresh.setPreviewMode(previewMode)
             do {
                 try await loadModel(fresh)
             } catch {
@@ -490,9 +661,9 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
         for source in sources {
             let language = languages[source] ?? currentLanguage
             let generation = laneGenerations[source] ?? 0
-            laneBoxes.set(makeBox(source: source, core: core), for: source)
             lanes[source] = LaneContext(mapper: TranscriberResultMapper(), stats: LaneStats(), generation: generation)
             core.configureLane(source, hint: language.isoCode, generation: generation)
+            laneBoxes.set(makeBox(source: source, generation: generation, core: core), for: source)
         }
         isRunning = true
         lastError = nil
@@ -513,10 +684,17 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
             for (source, lane) in activeLanes {
                 core.flushLane(source, generation: lane.generation)
             }
-            let drained = await waitForIdle(core, timeout: 2)
+            let timeout = activeLanes.keys.compactMap { laneBoxes.box(for: $0)?.drainTimeout }.max() ?? .seconds(2)
+            let drained = await waitForIdle(core, timeout: timeout)
             if !drained {
-                appLog("[Qwen3ASREngine] ⚠️ flush did not drain within 2s; shutting down inference")
+                for source in activeLanes.keys {
+                    reportLaneError(source, message: "Qwen3-ASR took too long to stop. The last words may be missing. Free memory or select Apple in Settings.")
+                }
+            }
+            if !drained || QwenRuntimeBudget().releaseOnStop {
                 shutdownCore()
+            } else {
+                for source in activeLanes.keys { core.removeLane(source) }
             }
         }
 
@@ -532,6 +710,10 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
             appLog("[Qwen3ASREngine] stop() summary: \(summary)")
         }
         lanes.removeAll()
+        if !backloggedLanes.isEmpty {
+            backloggedLanes.removeAll()
+            onBacklogChanged?(false)
+        }
     }
 
     func restartLane(_ source: AudioSource, language: SourceLanguage) async throws {
@@ -544,7 +726,12 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
         if let core, let lane = lanes[source] {
             laneBoxes.box(for: source)?.finishInput()
             core.flushLane(source, generation: lane.generation)
-            _ = await waitForIdle(core, timeout: 2)
+            let drained = await waitForIdle(core, timeout: .seconds(2))
+            guard isRunning, laneGenerations[source] == generation else { return }
+            if !drained {
+                reportLaneError(source, message: "Qwen3-ASR could not finish the previous language in time. The last words may be missing.")
+            }
+            updateBacklog(source, behind: false)
             laneBoxes.remove(for: source)
             core.removeLane(source)
         }
@@ -555,11 +742,13 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
             return
         }
 
-        laneBoxes.set(makeBox(source: source, core: core), for: source)
-        lanes[source] = LaneContext(mapper: TranscriberResultMapper(), stats: LaneStats(), generation: generation)
-        lanes[source]?.stats.restartCount += 1
+        var stats = lanes[source]?.stats ?? LaneStats()
+        stats.restartCount += 1
+        lanes[source] = LaneContext(mapper: TranscriberResultMapper(), stats: stats, generation: generation)
+        // Configure before exposing the new box to a live audio thread.
+        // Otherwise its only wake can arrive while the lane is still absent.
         core.configureLane(source, hint: language.isoCode, generation: generation)
-        lastError = nil
+        laneBoxes.set(makeBox(source: source, generation: generation, core: core), for: source)
         appLog("[Qwen3ASREngine] ✅ [\(source.rawValue)] lane restarted (language: \(language.rawValue))")
     }
 
@@ -577,10 +766,17 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
         laneBoxes.box(for: source)?.append(buffer)
     }
 
-    private func makeBox(source: AudioSource, core: QwenInferenceCore) -> QwenLaneBox {
-        QwenLaneBox(source: source) { [weak core] in
-            core?.audioAvailable()
+    private func makeBox(source: AudioSource, generation: Int, core: QwenInferenceCore) -> QwenLaneBox {
+        QwenLaneBox(generation: generation) { [weak core] signal in
+            core?.notify(signal, source: source, generation: generation)
         }
+    }
+
+    private func updateBacklog(_ source: AudioSource, behind: Bool) {
+        let wasBehind = !backloggedLanes.isEmpty
+        if behind { backloggedLanes.insert(source) } else { backloggedLanes.remove(source) }
+        let isBehind = !backloggedLanes.isEmpty
+        if wasBehind != isBehind { onBacklogChanged?(isBehind) }
     }
 
     func statsSnapshot() -> [AudioSource: LaneStats] {
@@ -602,6 +798,7 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
         // so partials can never overtake their final.
         eventTask = Task { [weak self] in
             for await event in stream {
+                guard !Task.isCancelled else { break }
                 self?.handleCoreEvent(event)
             }
         }
@@ -617,8 +814,6 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
         eventTask = nil
         loadContinuation?.resume(throwing: Qwen3ASRError.loadTimeout)
         loadContinuation = nil
-        idleContinuation?.resume()
-        idleContinuation = nil
     }
 
     private func loadModel(_ core: QwenInferenceCore) async throws {
@@ -664,34 +859,10 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
     /// Wait until the inference loop has processed every queued command
     /// (ping/pong rides the same ordered event stream as transcripts, so a
     /// pong means all preceding flush results were already delivered).
-    private func waitForIdle(_ core: QwenInferenceCore, timeout seconds: Double) async -> Bool {
-        await withTaskGroup(of: Bool.self) { group in
-            group.addTask { [weak self] in
-                guard let self else { return false }
-                await self.awaitIdleSignal(core)
-                return true
-            }
-            group.addTask {
-                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
-                return false
-            }
-            let first = await group.next() ?? false
-            group.cancelAll()
-            while await group.next() != nil {}
-            if !first {
-                self.idleContinuation?.resume()
-                self.idleContinuation = nil
-            }
-            return first
-        }
-    }
-
-    /// Park on the MainActor until the core's pong rides the event stream in.
-    private func awaitIdleSignal(_ core: QwenInferenceCore) async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            self.idleContinuation = continuation
-            core.ping()
-        }
+    private func waitForIdle(_ core: QwenInferenceCore, timeout: Duration) async -> Bool {
+        let fence = QwenDrainFence()
+        core.ping(fence)
+        return await fence.wait(timeout: timeout)
     }
 
     // MARK: - Events
@@ -706,9 +877,11 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
             loadError = error
             loadContinuation?.resume(throwing: error)
             loadContinuation = nil
-        case .pong:
-            idleContinuation?.resume()
-            idleContinuation = nil
+        case .pong(let fence):
+            fence.acknowledge()
+        case .backlog(let source, let generation, let behind):
+            guard isRunning, lanes[source]?.generation == generation else { return }
+            updateBacklog(source, behind: behind)
         case .transcript(let source, let generation, let text, let isFinal, let start, let end):
             guard var lane = lanes[source], lane.generation == generation else { return }
             lane.stats.resultCount += 1
@@ -720,17 +893,20 @@ final class Qwen3ASREngine: SpeechRecognitionEngine {
             }
             lanes[source] = lane
         case .laneError(let source, let generation, let message):
-            guard isRunning, var lane = lanes[source], lane.generation == generation else { return }
-            lane.stats.errorCount += 1
-            lanes[source] = lane
-            var errors = laneErrors[source] ?? []
-            errors.append(message)
-            if errors.count > Self.maxLaneErrorsKept {
-                errors.removeFirst(errors.count - Self.maxLaneErrorsKept)
-            }
-            laneErrors[source] = errors
-            lastError = message
-            appLog("[Qwen3ASREngine] ⚠️ [\(source.rawValue)] inference error: \(message)")
+            guard lanes[source]?.generation == generation else { return }
+            reportLaneError(source, message: message)
         }
+    }
+
+    private func reportLaneError(_ source: AudioSource, message: String) {
+        lanes[source]?.stats.errorCount += 1
+        var errors = laneErrors[source] ?? []
+        errors.append(message)
+        if errors.count > Self.maxLaneErrorsKept {
+            errors.removeFirst(errors.count - Self.maxLaneErrorsKept)
+        }
+        laneErrors[source] = errors
+        lastError = message
+        appLog("[Qwen3ASREngine] ⚠️ [\(source.rawValue)] inference error: \(message)")
     }
 }

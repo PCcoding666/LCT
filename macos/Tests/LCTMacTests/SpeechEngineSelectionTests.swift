@@ -87,32 +87,21 @@ final class SpeechEngineSelectionTests: XCTestCase {
 
     // MARK: - Engine preference resolution
 
-    func testResolveKind_ApplePreference_IgnoresQwenAvailability() {
+    func testResolveKind_ApplePreference_UsesSupportedAppleEngine() {
         XCTAssertEqual(SpeechEngineSelection.resolveKind(
-            preference: .apple, qwen3Available: true, transcriberEngineAvailable: true
+            preference: .apple, transcriberEngineAvailable: true
         ), .speechTranscriber)
         XCTAssertEqual(SpeechEngineSelection.resolveKind(
-            preference: .apple, qwen3Available: true, transcriberEngineAvailable: false
+            preference: .apple, transcriberEngineAvailable: false
         ), .sfSpeechRecognizer)
     }
 
-    func testResolveKind_QwenPreferenceWhenAvailable_SelectsQwen() {
-        XCTAssertEqual(SpeechEngineSelection.resolveKind(
-            preference: .qwen3, qwen3Available: true, transcriberEngineAvailable: true
-        ), .qwen3ASR)
-        XCTAssertEqual(SpeechEngineSelection.resolveKind(
-            preference: .qwen3, qwen3Available: true, transcriberEngineAvailable: false
-        ), .qwen3ASR)
-    }
-
-    func testResolveKind_QwenPreferenceWhenUnavailable_FallsBackToApple() {
-        XCTAssertEqual(SpeechEngineSelection.resolveKind(
-            preference: .qwen3, qwen3Available: false, transcriberEngineAvailable: true
-        ), .speechTranscriber,
-           "an unavailable opt-in must fall back, not dead-end capture")
-        XCTAssertEqual(SpeechEngineSelection.resolveKind(
-            preference: .qwen3, qwen3Available: false, transcriberEngineAvailable: false
-        ), .sfSpeechRecognizer)
+    func testResolveKind_ExplicitQwen_NeverSubstitutesAnAppleEngine() {
+        for available in [true, false] {
+            XCTAssertEqual(SpeechEngineSelection.resolveKind(
+                preference: .qwen3, transcriberEngineAvailable: available
+            ), .qwen3ASR)
+        }
     }
 
     // MARK: - Effective sources (Qwen keeps both lanes)
