@@ -16,7 +16,11 @@ struct LCTMacApp: App {
         // and hotkey commands.
         Window("LCT", id: MainWindow.id) {
             ZStack {
-                if showWelcome {
+                if SpeechSelfTestOptions.isDiagnosticLaunch(ProcessInfo.processInfo.arguments) {
+                    // MainView would create a coordinator view model and
+                    // start the translation model during an ASR-only run.
+                    EmptyView()
+                } else if showWelcome {
                     WelcomeView {
                         AppSettings.markSetupComplete()
                         print("[LCTMacApp] Setup completed, showing MainView")

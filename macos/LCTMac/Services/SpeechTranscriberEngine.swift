@@ -409,6 +409,46 @@ final class SpeechTranscriberEngine: SpeechRecognitionEngine {
         appLog("[SpeechTranscriberEngine] ✅ [\(source.rawValue)] lane restarted (language: \(language.rawValue))")
     }
 
+    /// Mute one input live: single-lane scoped teardown identical to
+    /// restartLane's (finish input, finalize ≤2s, drain results), without
+    /// rebuilding the lane. Sibling lanes keep recognizing untouched.
+    func stopLane(_ source: AudioSource) async {
+        guard let lane = lanes[source] else { return }
+        // Invalidate an in-flight restart of this lane so it cannot rebuild
+        // behind the mute.
+        laneRestartGenerations[source, default: 0] += 1
+        laneBoxes.remove(for: source)
+        lane.box.finishInput()
+        await finalize(lane.analyzer, source: source)
+        await drain(lane.resultsTask, source: source)
+        if let current = lanes[source], current.box === lane.box {
+            lanes[source] = nil
+            lastSessionStats[source] = current.stats
+        }
+        if lanes.isEmpty {
+            isRunning = false
+        }
+        appLog("[SpeechTranscriberEngine] [\(source.rawValue)] lane stopped (input muted)")
+    }
+
+    /// Re-enable one input live: resolve the locale, install the on-device
+    /// model when missing, and build just this lane. Sibling lanes keep
+    /// running. The VM only calls this for a lane that isn't running.
+    func startLane(_ source: AudioSource, language: SourceLanguage) async throws {
+        guard lanes[source] == nil else { return }
+        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: language.locale) else {
+            lastError = "On-device speech recognition is not available for \(language.displayName)."
+            appLog("[SpeechTranscriberEngine] ❌ No supported locale for \(language.displayName)")
+            throw SpeechAnalyzerError.onDeviceRecognitionUnavailable
+        }
+        let transcriber = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
+        try await ensureAssetsInstalled(for: [transcriber], language: language)
+        try await startLane(source: source, transcriber: transcriber)
+        isRunning = true
+        lastError = nil
+        appLog("[SpeechTranscriberEngine] ✅ [\(source.rawValue)] lane started (input unmuted)")
+    }
+
     /// Per-language on-device availability for the language menu: supported by
     /// SpeechTranscriber (possibly after a model download) or already installed.
     func languageAvailability() async -> [SourceLanguage: LanguageAvailability] {

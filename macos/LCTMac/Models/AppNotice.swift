@@ -17,6 +17,7 @@ enum NoticeAction: Equatable, Identifiable {
     case startOllama
     case openAppSettings
     case retryCapture
+    case retryTranslations
     case downloadModel
 
     var id: String {
@@ -28,6 +29,7 @@ enum NoticeAction: Equatable, Identifiable {
         case .startOllama: return "startOllama"
         case .openAppSettings: return "openAppSettings"
         case .retryCapture: return "retryCapture"
+        case .retryTranslations: return "retryTranslations"
         case .downloadModel: return "downloadModel"
         }
     }
@@ -42,6 +44,7 @@ enum NoticeAction: Equatable, Identifiable {
         case .startOllama: return "Start Ollama"
         case .openAppSettings: return "Settings"
         case .retryCapture: return "Retry"
+        case .retryTranslations: return "Retry translation"
         case .downloadModel: return "Download"
         }
     }

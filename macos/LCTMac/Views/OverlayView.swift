@@ -7,6 +7,15 @@ import Foundation
 struct OverlayView: View {
     @ObservedObject var viewModel: TranscriptionViewModel
     @State private var isHovering = false
+
+    var livePair: OverlayTranslationPair {
+        OverlayTranslationPair(
+            original: viewModel.liveSourceText,
+            translated: viewModel.liveTranslation,
+            fontSize: viewModel.settings.overlayFontSize,
+            isOld: false
+        )
+    }
     
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -27,12 +36,7 @@ struct OverlayView: View {
             
             // Live Draft
             if !viewModel.liveSourceText.isEmpty {
-                OverlayTranslationPair(
-                    original: viewModel.liveSourceText,
-                    translated: "",
-                    fontSize: viewModel.settings.overlayFontSize,
-                    isOld: false
-                )
+                livePair
             }
             
             // Status and Latency

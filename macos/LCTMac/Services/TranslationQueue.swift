@@ -19,6 +19,7 @@ struct TranslationTask: Identifiable {
     let context: [TranslationEntry]
     let priority: TranslationPriority
     let timestamp: Date = Date()
+    let enqueuedAt = ContinuousClock.now
     let isFinal: Bool  // Whether this is a final (non-volatile) transcription
 
     init(segmentId: UUID, text: String, context: [TranslationEntry] = [], priority: TranslationPriority = .normal, isFinal: Bool = true) {
@@ -51,7 +52,7 @@ struct TranslationQueueResult {
     }
 }
 
-/// Translation queue service with debouncing, streaming, and task management
+/// Serial translation queue with per-draft throttling and final-caption priority
 @MainActor
 class TranslationQueue: ObservableObject {
     // MARK: - Published Properties
@@ -65,13 +66,21 @@ class TranslationQueue: ObservableObject {
     var onTranslationComplete: ((TranslationQueueResult) -> Void)?
     var onStreamingUpdate: ((UUID, String) -> Void)?  // Full caption whenever the visible text changes
 
+    var onBacklogChanged: ((Bool) -> Void)?
+    private(set) var isBacklogged = false
+    private let backlogThreshold: Duration
+    private var backlogTimer: Task<Void, Never>?
+    private var deadlineTimer: Task<Void, Never>?
+    private var previewsSuspended = false
+    private var lastDraftStart: [UUID: ContinuousClock.Instant] = [:]
+    var previewRefreshInterval: TimeInterval = 0
+    var useLowLatencyPreviews = false
+
     // MARK: - Configuration
-    private let debounceInterval: TimeInterval
+    private let draftInterval: TimeInterval
     private let maxRetries: Int
     private let maxPendingTasks: Int
     private let maxTaskAge: TimeInterval
-    private let shortTextMergeCharacterLimit: Int
-    private let shortTextMergeWindow: TimeInterval
     private let ollamaService: OllamaService
     var useStreaming: Bool = true  // Enable streaming by default
 
@@ -79,8 +88,8 @@ class TranslationQueue: ObservableObject {
     private var pendingTasks: [TranslationTask] = []
     private var currentTask: TranslationTask?
     private var processingTask: Task<Void, Never>?
-    private var debounceTask: Task<Void, Never>?
-    private var lastProcessedText: String = ""
+    private var waitingDrafts: [UUID: TranslationTask] = [:]
+    private var draftTimers: [UUID: Task<Void, Never>] = [:]
 
     /// Each new task invalidates streaming updates from earlier tasks.
     private var generation: UInt64 = 0
@@ -89,117 +98,153 @@ class TranslationQueue: ObservableObject {
 
     init(
         ollamaService: OllamaService,
-        debounceInterval: TimeInterval = 0.3,
+        draftInterval: TimeInterval = 0.18,
         maxRetries: Int = 2,
         maxPendingTasks: Int = 20,
         maxTaskAge: TimeInterval = 12,
-        shortTextMergeCharacterLimit: Int = 24,
-        shortTextMergeWindow: TimeInterval = 0.8
+        backlogThreshold: TimeInterval = 10
     ) {
         self.ollamaService = ollamaService
-        self.debounceInterval = debounceInterval
+        self.draftInterval = max(0, draftInterval)
         self.maxRetries = maxRetries
         self.maxPendingTasks = max(1, maxPendingTasks)
         self.maxTaskAge = maxTaskAge
-        self.shortTextMergeCharacterLimit = shortTextMergeCharacterLimit
-        self.shortTextMergeWindow = shortTextMergeWindow
+        self.backlogThreshold = .seconds(max(0, backlogThreshold))
     }
 
     // MARK: - Public Methods
 
-    /// Enqueue a translation task
-    /// If the text is volatile (partial result), it will be debounced
-    /// If the text is final, it will be processed immediately
+    /// Each ASR update is a complete replacement for the previous snapshot.
+    /// A lane keeps its first deadline even while the speaker keeps talking.
     func enqueue(segmentId: UUID, text: String, context: [TranslationEntry] = [], priority: TranslationPriority = .normal, isFinal: Bool = true) {
-        let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedText.isEmpty else { return }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, isFinal || !previewsSuspended else { return }
+        let task = TranslationTask(segmentId: segmentId, text: trimmed, context: context, priority: priority, isFinal: isFinal)
 
-        // Skip if same as last processed text
-        if trimmedText == lastProcessedText && isFinal {
+        if currentTask?.segmentId == segmentId, currentTask?.isFinal == true { return }
+        if let index = pendingTasks.firstIndex(where: { $0.segmentId == segmentId }) {
+            guard !pendingTasks[index].isFinal else { return }
+            // Already eligible to run. Replace even a non-prefix rewrite in place.
+            if !isFinal {
+                pendingTasks[index] = task
+                return
+            }
+            pendingTasks.remove(at: index)
+        }
+
+        if isFinal {
+            cancelWaitingDraft(segmentId)
+            lastDraftStart[segmentId] = nil
+            if let current = currentTask, !current.isFinal {
+                cancelCurrent()
+                // The VM cancels its own obsolete draft before committing a row.
+                // Preserve work preempted on the other lane, unless a fresher
+                // snapshot is already waiting.
+                if current.segmentId != segmentId, waitingDrafts[current.segmentId] == nil,
+                   !pendingTasks.contains(where: { $0.segmentId == current.segmentId }) {
+                    pendingTasks.append(current)
+                }
+            }
+            enqueueTask(task)
             return
         }
 
-        let task = TranslationTask(segmentId: segmentId, text: trimmedText, context: context, priority: priority, isFinal: isFinal)
-
-        if isFinal {
-            // Final results are processed immediately with high priority
-            cancelPendingDebounce()
-
-            // Preempt in-progress volatile translation: if we're currently processing
-            // a non-final (volatile) task, cancel it immediately so the final text
-            // gets translated with minimal delay instead of waiting.
-            if let current = currentTask, !current.isFinal, isProcessing {
-                processingTask?.cancel()
-                processingTask = nil
-                currentTask = nil
-                isProcessing = false
-                streamingText = ""
-            }
-
+        if useLowLatencyPreviews && lastDraftStart[segmentId] == nil {
             enqueueTask(task)
-        } else {
-            // Volatile results are debounced
-            debounceTask?.cancel()
-            debounceTask = Task {
-                try? await Task.sleep(nanoseconds: UInt64(debounceInterval * 1_000_000_000))
-                guard !Task.isCancelled else { return }
-                self.enqueueTask(task)
+            return
+        }
+        waitingDrafts[segmentId] = task
+        guard draftTimers[segmentId] == nil else { return }
+        // The first preview always gets the short deadline. On constrained Macs
+        // coalesce subsequent rewrites of the same draft during model inference.
+        let now = ContinuousClock.now
+        let refresh = (lastDraftStart[segmentId] ?? now) + .seconds(
+            lastDraftStart[segmentId] == nil ? 0 : previewRefreshInterval
+        )
+        let due = max(now + .seconds(draftInterval), refresh)
+        draftTimers[segmentId] = Task { [weak self] in
+            do {
+                try await ContinuousClock().sleep(until: due)
+            } catch { return }
+            guard !Task.isCancelled, let self else { return }
+            self.draftTimers[segmentId] = nil
+            if let latest = self.waitingDrafts.removeValue(forKey: segmentId) {
+                self.enqueueTask(latest)
             }
         }
     }
 
-    /// Cancel all pending tasks
-    func cancelAll() {
-        debounceTask?.cancel()
+    func setPreviewsSuspended(_ suspended: Bool, cancelInFlight: Bool = true) {
+        guard previewsSuspended != suspended || (suspended && cancelInFlight) else { return }
+        previewsSuspended = suspended
+        guard suspended else { return }
+        var ids = Set(waitingDrafts.keys)
+        for draft in pendingTasks where !draft.isFinal { ids.insert(draft.segmentId) }
+        if let currentTask, !currentTask.isFinal {
+            if cancelInFlight {
+                ids.insert(currentTask.segmentId)
+            } else {
+                // A slow preview is itself the backlog. Discard queued
+                // rewrites without cancelling the request that owns the timer.
+                ids.remove(currentTask.segmentId)
+                cancelWaitingDraft(currentTask.segmentId)
+                pendingTasks.removeAll { $0.segmentId == currentTask.segmentId }
+                pendingCount = pendingTasks.count
+            }
+        }
+        cancel(segmentIds: ids)
+    }
+
+    private func cancelWaitingDraft(_ id: UUID) {
+        draftTimers.removeValue(forKey: id)?.cancel()
+        waitingDrafts[id] = nil
+    }
+
+    private func cancelCurrent() {
+        deadlineTimer?.cancel()
+        deadlineTimer = nil
+        backlogTimer?.cancel()
+        backlogTimer = nil
         processingTask?.cancel()
-        pendingTasks.removeAll()
+        processingTask = nil
         currentTask = nil
-        pendingCount = 0
         isProcessing = false
         streamingText = ""
-        // Reset the dedup baseline: canceled work may be re-enqueued with the
-        // same text later (e.g. resume after pause) and must not be skipped
-        lastProcessedText = ""
-        // Bump generation so any in-flight token dispatches are discarded
         generation &+= 1
+    }
+
+    func cancelAll() {
+        for timer in draftTimers.values { timer.cancel() }
+        draftTimers.removeAll()
+        waitingDrafts.removeAll()
+        cancelCurrent()
+        pendingTasks.removeAll()
+        pendingCount = 0
+        lastDraftStart.removeAll()
+        setBacklogged(false)
     }
 
     /// Cancel queued or in-flight work for specific UI segments.
     func cancel(segmentIds: Set<UUID>) {
         guard !segmentIds.isEmpty else { return }
-
+        for id in segmentIds {
+            cancelWaitingDraft(id)
+            lastDraftStart[id] = nil
+        }
         pendingTasks.removeAll { segmentIds.contains($0.segmentId) }
         pendingCount = pendingTasks.count
-
         if let currentTask, segmentIds.contains(currentTask.segmentId) {
-            processingTask?.cancel()
-            processingTask = nil
-            self.currentTask = nil
-            isProcessing = false
-            streamingText = ""
-            generation &+= 1
+            cancelCurrent()
         }
-
         processNextIfNeeded()
-    }
-
-    /// Cancel pending debounce (for immediate processing)
-    func cancelPendingDebounce() {
-        debounceTask?.cancel()
-        debounceTask = nil
     }
 
     // MARK: - Private Methods
 
     private func enqueueTask(_ task: TranslationTask) {
         pruneStalePendingTasks()
-        let taskToQueue = coalesceShortPendingTask(task)
-
-        // Remove any pending task with the same text (deduplication)
-        pendingTasks.removeAll { $0.text == taskToQueue.text }
-
-        // Add new task
-        pendingTasks.append(taskToQueue)
+        // Different rows may genuinely contain identical speech.
+        pendingTasks.append(task)
 
         // Sort by priority (higher priority first) and timestamp (older first for same priority)
         pendingTasks.sort {
@@ -220,9 +265,11 @@ class TranslationQueue: ObservableObject {
         pruneStalePendingTasks()
         pendingCount = pendingTasks.count
 
-        guard !isProcessing, !pendingTasks.isEmpty else { return }
-
-        guard let task = pendingTasks.first else { return }
+        guard !isProcessing else { return }
+        guard let task = pendingTasks.first else {
+            setBacklogged(false)
+            return
+        }
         pendingTasks.removeFirst()
         pendingCount = pendingTasks.count
 
@@ -234,21 +281,47 @@ class TranslationQueue: ObservableObject {
         generation &+= 1
         let taskGeneration = generation
 
-        processingTask = Task {
-            if useStreaming {
-                await processTaskStreaming(task, generation: taskGeneration)
-            } else {
-                await processTask(task, generation: taskGeneration)
-            }
+        if !task.isFinal { lastDraftStart[task.segmentId] = .now }
+        let timeout = ollamaService.requestTimeout
+        let deadline = ContinuousClock.now + .seconds(timeout)
+        // Keep the timer outside of the request task. A hung transport might
+        // ignore cancellation, and must not hold up the next final caption.
+        deadlineTimer = Task { [weak self] in
+            do { try await ContinuousClock().sleep(until: deadline) } catch { return }
+            guard let self, generation == taskGeneration else { return }
+            processingTask?.cancel()
+            finish(task, generation: taskGeneration, latency: Int(timeout * 1_000), error: OllamaError.timeout)
         }
+        processingTask = Task { [weak self] in
+            await self?.process(task, generation: taskGeneration, deadline: deadline)
+        }
+
+        // Include time spent waiting behind another caption in the 10s budget.
+        let due = task.enqueuedAt + backlogThreshold
+        if due <= .now {
+            setBacklogged(true)
+        } else {
+            backlogTimer = Task { [weak self] in
+                do { try await ContinuousClock().sleep(until: due) } catch { return }
+                guard let self, generation == taskGeneration else { return }
+                setBacklogged(true)
+            }
+            setBacklogged(false)
+        }
+    }
+
+    private func setBacklogged(_ value: Bool) {
+        guard isBacklogged != value else { return }
+        isBacklogged = value
+        onBacklogChanged?(value)
     }
 
     private func pruneStalePendingTasks() {
         guard maxTaskAge > 0 else { return }
 
-        let now = Date()
+        let now = ContinuousClock.now
         let beforeCount = pendingTasks.count
-        pendingTasks.removeAll { now.timeIntervalSince($0.timestamp) > maxTaskAge }
+        pendingTasks.removeAll { !$0.isFinal && $0.enqueuedAt.duration(to: now) > .seconds(maxTaskAge) }
         let removedCount = beforeCount - pendingTasks.count
         if removedCount > 0 {
             droppedCount += removedCount
@@ -257,196 +330,84 @@ class TranslationQueue: ObservableObject {
 
     private func enforcePendingLimit() {
         while pendingTasks.count > maxPendingTasks {
-            guard let dropIndex = pendingTasks.indices.min(by: { lhs, rhs in
-                let lhsTask = pendingTasks[lhs]
-                let rhsTask = pendingTasks[rhs]
-
-                if lhsTask.priority != rhsTask.priority {
-                    return lhsTask.priority < rhsTask.priority
-                }
-
-                return lhsTask.timestamp < rhsTask.timestamp
-            }) else {
-                return
-            }
-
-            pendingTasks.remove(at: dropIndex)
+            // Drafts are replaceable. If even the final-only queue is full,
+            // explicitly fail the newest row so it can be retried from the session.
+            let index = pendingTasks.lastIndex { !$0.isFinal } ?? pendingTasks.count - 1
+            let task = pendingTasks.remove(at: index)
             droppedCount += 1
+            if task.isFinal {
+                publish(task, text: "", latency: 0, error: QueueFailure.full)
+            }
         }
     }
 
-    private func coalesceShortPendingTask(_ task: TranslationTask) -> TranslationTask {
-        guard !task.isFinal,
-              shortTextMergeCharacterLimit > 0,
-              task.text.count <= shortTextMergeCharacterLimit,
-              let existingIndex = pendingTasks.lastIndex(where: {
-                  !$0.isFinal
-                      && $0.segmentId == task.segmentId
-                      && $0.priority == task.priority
-                      && $0.text.count <= shortTextMergeCharacterLimit
-                      && Date().timeIntervalSince($0.timestamp) <= shortTextMergeWindow
-              }) else {
-            return task
-        }
+    private enum QueueFailure: LocalizedError {
+        case full
+        var errorDescription: String? { "Translation queue is full. Retry after it catches up." }
+    }
 
-        let existingTask = pendingTasks.remove(at: existingIndex)
-        let mergedText: String
-        if task.text.hasPrefix(existingTask.text) {
-            mergedText = task.text
-        } else {
-            mergedText = TextUtils.concatenateSentences([existingTask.text, task.text])
+    private func process(_ task: TranslationTask, generation expected: UInt64,
+                         deadline: ContinuousClock.Instant) async {
+        let start = ContinuousClock.now
+        let revision = ollamaService.settingsRevision
+        var retries = 0
+        while !Task.isCancelled, generation == expected, ContinuousClock.now < deadline {
+            do {
+                let text: String
+                let latency: Int
+                if useStreaming {
+                    streamingText = ""
+                    latency = try await ollamaService.translateStreaming(
+                        text: task.text, context: task.context, isPreview: useLowLatencyPreviews && !task.isFinal
+                    ) { [weak self] visibleText in
+                        guard let self, self.generation == expected, !Task.isCancelled else { return }
+                        self.streamingText = visibleText
+                        self.onStreamingUpdate?(task.segmentId, visibleText)
+                    }
+                    text = streamingText
+                } else {
+                    (text, latency) = try await ollamaService.translate(text: task.text, context: task.context)
+                }
+                guard !Task.isCancelled, ContinuousClock.now < deadline else { return }
+                finish(task, generation: expected, text: text, latency: latency)
+                return
+            } catch {
+                guard !Task.isCancelled, generation == expected, ContinuousClock.now < deadline else { return }
+                // Do not replay speech automatically to a changed endpoint.
+                // An explicit row retry always starts with fresh settings.
+                if task.isFinal, retries < maxRetries, case OllamaError.networkError = error,
+                   ollamaService.settingsRevision == revision {
+                    let delay = Duration.seconds(pow(2.0, Double(retries)) * 0.5)
+                    if ContinuousClock.now + delay < deadline {
+                        retries += 1
+                        do { try await Task.sleep(for: delay) } catch { return }
+                        if ollamaService.settingsRevision == revision { continue }
+                    }
+                }
+                let elapsed = start.duration(to: .now).components
+                let latency = Int(elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000)
+                finish(task, generation: expected, latency: latency, error: error)
+                return
+            }
         }
+    }
 
-        return TranslationTask(
-            segmentId: task.segmentId,
-            text: mergedText,
-            context: task.context.isEmpty ? existingTask.context : task.context,
-            priority: task.priority,
-            isFinal: false
+    private func finish(_ task: TranslationTask, generation expected: UInt64, text: String = "",
+                        latency: Int, error: Error? = nil) {
+        guard generation == expected else { return }
+        processingTask = nil
+        cancelCurrent()
+        publish(task, text: text, latency: latency, error: error)
+        processNextIfNeeded()
+    }
+
+    private func publish(_ task: TranslationTask, text: String, latency: Int, error: Error?) {
+        let result = TranslationQueueResult(
+            taskId: task.id, segmentId: task.segmentId, originalText: task.text,
+            translatedText: error?.localizedDescription ?? text,
+            latencyMs: latency, success: error == nil, error: error
         )
-    }
-
-    /// Process task with streaming for better UX
-    private func processTaskStreaming(_ task: TranslationTask, generation taskGeneration: UInt64, retryCount: Int = 0) async {
-        let startTime = Date()
-        streamingText = ""
-
-        do {
-            let latencyMs = try await ollamaService.translateStreaming(
-                text: task.text,
-                context: task.context
-            ) { [weak self] visibleText in
-                guard let self, self.generation == taskGeneration else { return }
-                self.streamingText = visibleText
-                self.onStreamingUpdate?(task.segmentId, visibleText)
-            }
-
-            guard !Task.isCancelled else { return }
-            // Double-check generation hasn't changed during processing
-            guard generation == taskGeneration else { return }
-
-            // Only final translations update the dedup baseline. Volatile draft
-            // text is transient and must not suppress the final segment that
-            // happens to share the same text.
-            if task.isFinal {
-                lastProcessedText = task.text
-            }
-
-            let result = TranslationQueueResult(
-                taskId: task.id,
-                segmentId: task.segmentId,
-                originalText: task.text,
-                translatedText: streamingText,
-                latencyMs: latencyMs,
-                success: true,
-                error: nil
-            )
-
-            lastResult = result
-            onTranslationComplete?(result)
-
-        } catch {
-            guard !Task.isCancelled else { return }
-            guard generation == taskGeneration else { return }
-
-            // Retry if possible
-            if retryCount < maxRetries {
-                let delay = pow(2.0, Double(retryCount)) * 0.5
-                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-
-                guard !Task.isCancelled else { return }
-                guard generation == taskGeneration else { return }
-                await processTaskStreaming(task, generation: taskGeneration, retryCount: retryCount + 1)
-                return
-            }
-
-            // Report failure
-            let latencyMs = Int(Date().timeIntervalSince(startTime) * 1000)
-            let result = TranslationQueueResult(
-                taskId: task.id,
-                segmentId: task.segmentId,
-                originalText: task.text,
-                translatedText: "[ERROR] \(error.localizedDescription)",
-                latencyMs: latencyMs,
-                success: false,
-                error: error
-            )
-
-            lastResult = result
-            onTranslationComplete?(result)
-        }
-
-        // Mark as done and process next
-        isProcessing = false
-        currentTask = nil
-        processNextIfNeeded()
-    }
-
-    /// Process task without streaming (fallback)
-    private func processTask(_ task: TranslationTask, generation taskGeneration: UInt64, retryCount: Int = 0) async {
-        let startTime = Date()
-
-        do {
-            let (translatedText, latencyMs) = try await ollamaService.translate(
-                text: task.text,
-                context: task.context
-            )
-
-            guard !Task.isCancelled else { return }
-            guard generation == taskGeneration else { return }
-
-            if task.isFinal {
-                lastProcessedText = task.text
-            }
-
-            let result = TranslationQueueResult(
-                taskId: task.id,
-                segmentId: task.segmentId,
-                originalText: task.text,
-                translatedText: translatedText,
-                latencyMs: latencyMs,
-                success: true,
-                error: nil
-            )
-
-            lastResult = result
-            onTranslationComplete?(result)
-
-        } catch {
-            guard !Task.isCancelled else { return }
-            guard generation == taskGeneration else { return }
-
-            // Retry if possible
-            if retryCount < maxRetries {
-                // Exponential backoff
-                let delay = pow(2.0, Double(retryCount)) * 0.5
-                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-
-                guard !Task.isCancelled else { return }
-                guard generation == taskGeneration else { return }
-                await processTask(task, generation: taskGeneration, retryCount: retryCount + 1)
-                return
-            }
-
-            // Report failure
-            let latencyMs = Int(Date().timeIntervalSince(startTime) * 1000)
-            let result = TranslationQueueResult(
-                taskId: task.id,
-                segmentId: task.segmentId,
-                originalText: task.text,
-                translatedText: "[ERROR] \(error.localizedDescription)",
-                latencyMs: latencyMs,
-                success: false,
-                error: error
-            )
-
-            lastResult = result
-            onTranslationComplete?(result)
-        }
-
-        // Mark as done and process next
-        isProcessing = false
-        currentTask = nil
-        processNextIfNeeded()
+        lastResult = result
+        onTranslationComplete?(result)
     }
 }

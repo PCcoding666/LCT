@@ -53,6 +53,7 @@ final class AppNoticeTests: XCTestCase {
     func testActionLabelsAreDistinctWhereExpected() {
         XCTAssertEqual(NoticeAction.startOllama.label, "Start Ollama")
         XCTAssertEqual(NoticeAction.retryCapture.label, "Retry")
+        XCTAssertEqual(NoticeAction.retryTranslations.label, "Retry translation")
         XCTAssertEqual(NoticeAction.openAppSettings.label, "Settings")
     }
 
@@ -60,7 +61,7 @@ final class AppNoticeTests: XCTestCase {
         let actions: [NoticeAction] = [
             .openScreenRecordingSettings, .openMicrophoneSettings,
             .openSpeechRecognitionSettings, .openSystemAudioSettings, .startOllama,
-            .openAppSettings, .retryCapture,
+            .openAppSettings, .retryCapture, .retryTranslations, .downloadModel,
         ]
         XCTAssertEqual(Set(actions.map(\.id)).count, actions.count)
     }

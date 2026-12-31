@@ -9,6 +9,15 @@ final class SpeechSelfTestTests: XCTestCase {
 
     // MARK: - Argument parsing
 
+    func testDiagnosticLaunch_OnlyCompleteSingleOrDualReplaySkipsMainView() {
+        XCTAssertFalse(SpeechSelfTestOptions.isDiagnosticLaunch(["LCTMac"]))
+        XCTAssertFalse(SpeechSelfTestOptions.isDiagnosticLaunch(["LCTMac", "--speech-selftest"]))
+        XCTAssertTrue(SpeechSelfTestOptions.isDiagnosticLaunch(["LCTMac", "--speech-selftest", "a.wav"]))
+        let partial = ["LCTMac", "--speech-selftest-dual", "--selftest-a", "a.wav"]
+        XCTAssertFalse(SpeechSelfTestOptions.isDiagnosticLaunch(partial))
+        XCTAssertTrue(SpeechSelfTestOptions.isDiagnosticLaunch(partial + ["--selftest-b", "b.wav"]))
+    }
+
     func testParse_NoSelfTestFlag_ReturnsNil() {
         XCTAssertNil(SpeechSelfTestOptions.parse(arguments: ["/usr/bin/LCTMac"]))
     }

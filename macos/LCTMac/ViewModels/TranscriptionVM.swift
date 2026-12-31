@@ -100,6 +100,16 @@ class TranscriptionViewModel: ObservableObject {
     /// section of the language menu; the legacy engine runs a single lane).
     var supportsPerLaneLanguages: Bool { speechEngineKind == .speechTranscriber || speechEngineKind == .qwen3ASR }
 
+    /// Inputs the user enabled in settings (intent), in canonical order.
+    /// Drives the HUD meter mute switches; `captureSources` separately shows
+    /// which lanes are actually running.
+    var enabledCaptureSources: [AudioSource] {
+        var result: [AudioSource] = []
+        if settings.captureSystemAudio { result.append(.system) }
+        if settings.captureMicrophone { result.append(.microphone) }
+        return result
+    }
+
     /// Re-probe which source languages the engine can recognize on-device.
     /// Locale checks only — no recognition, download, or permission prompt.
     func refreshLanguageAvailability() async {
@@ -164,6 +174,13 @@ class TranscriptionViewModel: ObservableObject {
     /// wrong recognition language); fed by `stallTimer` while capturing.
     private var stallDetector = RecognitionStallDetector()
     private var stallTimer: AnyCancellable?
+    private var memoryMonitor: DispatchSourceMemoryPressure?
+    private var memoryPressure: DispatchSource.MemoryPressureEvent = .normal
+    private var asrBacklogged = false
+    private var pressureNoticeID: UUID?
+    private var failedTranslations = Set<UUID>()
+    private var translationFailureNoticeID: UUID?
+    private var completedPreviews: [AudioSource: TranslationQueueResult] = [:]
     /// Slow poll that keeps `modelState` in sync with Ollama while idle.
     private var modelStateTimer: AnyCancellable?
     /// Identifies the mic-silence warning currently on screen so the recovery
@@ -227,7 +244,6 @@ class TranscriptionViewModel: ObservableObject {
             self.hasInjectedSpeechEngine = false
             let engineKind = SpeechEngineSelection.resolveKind(
                 preference: loadedSettings.speechEnginePreference,
-                qwen3Available: hardwareProfile.isAppleSilicon && QwenModelStore.default.isDownloaded,
                 transcriberEngineAvailable: SpeechEngineAvailability.isTranscriberEngineAvailable
             )
             self.speechEngineKind = engineKind
@@ -313,6 +329,9 @@ class TranscriptionViewModel: ObservableObject {
                     appLog("[TranscriptionVM] Ollama error during recovery — keeping the restart notice")
                     return
                 }
+                // A failed caption has its own retry action. A delayed service
+                // notification must not replace it with a capture restart.
+                guard self.failedTranslations.isEmpty else { return }
                 let serviceErrorNotice = AppNotice.error(error, actions: [.retryCapture])
                 self.ollamaServiceErrorNoticeId = serviceErrorNotice.id
                 self.notice = serviceErrorNotice
@@ -320,6 +339,11 @@ class TranscriptionViewModel: ObservableObject {
             .store(in: &cancellables)
 
         bindSpeechEngine()
+
+        translationQueue.onBacklogChanged = { [weak self] _ in
+            self?.refreshPreviewPolicy()
+        }
+        refreshPreviewPolicy()
 
         // Handle translation results
         translationQueue.onTranslationComplete = { [weak self] result in
@@ -345,13 +369,7 @@ class TranscriptionViewModel: ObservableObject {
         audioCaptureService.onStreamInterrupted = { [weak self] error in
             guard let self = self else { return }
             appLog("[TranscriptionVM] ⚠️ Audio stream interrupted: \(error.localizedDescription)")
-            // Stop speech recognition and translation queue since audio is gone
-            Task { await self.speechEngine.stop() }
-            self.translationQueue.cancelAll()
-            self.captureState = .idle
-            self.captureStartedAt = nil
-            self.recognitionLanes = []
-            self.stopStallMonitoring()
+            self.finishInterruptedCapture()
             self.notice = .error("Audio capture interrupted: \(error.localizedDescription)", actions: [.retryCapture])
         }
 
@@ -388,6 +406,10 @@ class TranscriptionViewModel: ObservableObject {
     /// engine swap; the error sink lives in its own cancellable so rebinding
     /// replaces the subscription instead of stacking another.
     private func bindSpeechEngine() {
+        (speechEngine as? Qwen3ASREngine)?.onBacklogChanged = { [weak self] behind in
+            self?.asrBacklogged = behind
+            self?.refreshPreviewPolicy()
+        }
         speechEngineErrorCancellable = speechEngine.lastErrorPublisher
             .receive(on: DispatchQueue.main)
             .compactMap { $0 }
@@ -407,27 +429,20 @@ class TranscriptionViewModel: ObservableObject {
         }
     }
 
-    /// Re-resolve the engine from the saved preference at capture start, so
-    /// switching engines in Settings applies on the next session without an
-    /// app relaunch. An unavailable Qwen3 opt-in falls back to the Apple
-    /// engines with a one-shot notice — capture never dead-ends.
+    /// Only an explicit settings change switches the recognizer.
     private func resolveSpeechEngine() async {
         guard !hasInjectedSpeechEngine else { return }
-        let qwen3Available = hardwareProfile.isAppleSilicon && QwenModelStore.default.isDownloaded
         let kind = SpeechEngineSelection.resolveKind(
             preference: settings.speechEnginePreference,
-            qwen3Available: qwen3Available,
             transcriberEngineAvailable: SpeechEngineAvailability.isTranscriberEngineAvailable
         )
-        if settings.speechEnginePreference == .qwen3, kind != .qwen3ASR {
-            notice = .warning("Qwen3-ASR is unavailable (needs Apple Silicon and a downloaded model) — using the Apple engine.")
-        }
         guard kind != speechEngineKind else { return }
         appLog("[TranscriptionVM] Speech engine switch: \(speechEngineKind.rawValue) → \(kind.rawValue)")
         await speechEngine.stop()
         speechEngine = SpeechEngineFactory.makeEngine(kind: kind, language: settings.sourceLanguage)
         speechEngineKind = kind
         bindSpeechEngine()
+        refreshPreviewPolicy()
         await refreshLanguageAvailability()
     }
 
@@ -496,6 +511,7 @@ class TranscriptionViewModel: ObservableObject {
         // only the success path flips to .capturing first.
         defer {
             if captureState == .starting {
+                stopStallMonitoring()
                 captureState = .idle
             }
         }
@@ -523,6 +539,11 @@ class TranscriptionViewModel: ObservableObject {
                     actions: [.openAppSettings]
                 )
                 return
+            }
+
+            if !hasInjectedSpeechEngine && settings.speechEnginePreference == .qwen3 {
+                guard hardwareProfile.isAppleSilicon else { throw Qwen3ASRError.appleSiliconRequired }
+                guard QwenModelStore.default.isDownloaded else { throw Qwen3ASRError.modelNotDownloaded }
             }
 
             // Resolve which capture lanes to run. System audio needs no
@@ -633,6 +654,11 @@ class TranscriptionViewModel: ObservableObject {
                 return
             }
 
+            // Subscribe before either model loads. Memory pressure may
+            // already be high by the time the audio device starts.
+            captureSessionId = UUID()
+            startMemoryMonitoring()
+
             // If the model is already in memory (launch prewarm, or a
             // previous session within keep_alive), skip the loading notice —
             // prewarm below is then a fast keep_alive refresh. Cold-loading
@@ -708,25 +734,21 @@ class TranscriptionViewModel: ObservableObject {
             audioCaptureService.onAudioData = nil
 
             // Start audio capture for the resolved sources
-            if activeSources.contains(.system) && activeSources.contains(.microphone) {
-                appLog("[TranscriptionVM] Starting dual capture (system audio + microphone)...")
-                try await audioCaptureService.startDualCapture()
-                appLog("[TranscriptionVM] ✅ Dual capture started")
-            } else if activeSources == [.microphone] {
-                appLog("[TranscriptionVM] Starting microphone-only capture...")
-                try await audioCaptureService.startMicrophoneOnlyCapture()
-                appLog("[TranscriptionVM] ✅ Microphone-only capture started")
-            } else {
-                appLog("[TranscriptionVM] Starting system audio capture...")
-                try await audioCaptureService.startCapture()
-                appLog("[TranscriptionVM] ✅ System audio capture started")
+            do {
+                try await startAudioCapture(for: activeSources)
+            } catch {
+                await speechEngine.stop()
+                recognitionLanes = []
+                throw error
             }
 
+            // Drop only the preceding session's jobs when this start succeeds.
+            if sessionTranscript.startedAt != nil || !sessionTranscript.entries.isEmpty { clear() }
+            isPaused = false
             appLog("[TranscriptionVM] ✅ start() completed successfully")
             captureState = .capturing
             let sessionStartedAt = Date()
             captureStartedAt = sessionStartedAt
-            captureSessionId = UUID()
             sessionTranscript.begin(at: sessionStartedAt)
             startStallMonitoring()
 
@@ -828,6 +850,16 @@ class TranscriptionViewModel: ObservableObject {
         }
     }
 
+    private func startAudioCapture(for sources: [AudioSource]) async throws {
+        if sources.contains(.system) && sources.contains(.microphone) {
+            try await audioCaptureService.startDualCapture()
+        } else if sources == [.microphone] {
+            try await audioCaptureService.startMicrophoneOnlyCapture()
+        } else {
+            try await audioCaptureService.startCapture()
+        }
+    }
+
     // MARK: - Notice Handling
 
     /// The SpeechAnalyzer engine started (non-nil) or finished (nil)
@@ -885,15 +917,7 @@ class TranscriptionViewModel: ObservableObject {
     /// down to idle, otherwise the microphone lane just keeps going.
     private func handleSystemAudioAuthorizationDenied(captureContinues: Bool) {
         appLog("[TranscriptionVM] ⚠️ System audio recording not authorized — lane stopped (capture continues: \(captureContinues))")
-        if !captureContinues {
-            Task { await self.speechEngine.stop() }
-            translationQueue.cancelAll()
-            stopStallMonitoring()
-            stopOllamaPatrol()
-            captureState = .idle
-            captureStartedAt = nil
-            recognitionLanes = []
-        }
+        if !captureContinues { finishInterruptedCapture() }
         // A live error (permission lost, stream interrupted) outranks this one.
         guard notice?.severity != .error else { return }
         notice = .error(
@@ -905,7 +929,22 @@ class TranscriptionViewModel: ObservableObject {
     // MARK: - Recognition Stall Detection
 
     /// Feed the stall watchdog with meter levels twice a second while capturing.
+    func startMemoryMonitoring() {
+        memoryMonitor?.cancel()
+        let monitor = DispatchSource.makeMemoryPressureSource(
+            eventMask: [.normal, .warning, .critical], queue: .main
+        )
+        let session = captureSessionId
+        monitor.setEventHandler { [weak self] in
+            guard let self, self.captureSessionId == session, let monitor = self.memoryMonitor else { return }
+            self.handleMemoryPressure(monitor.data)
+        }
+        memoryMonitor = monitor
+        monitor.activate()
+    }
+
     private func startStallMonitoring() {
+        refreshPreviewPolicy()
         stallDetector.reset()
         stallTimer?.cancel()
         stallTimer = Timer.publish(every: 0.5, on: .main, in: .common)
@@ -916,9 +955,56 @@ class TranscriptionViewModel: ObservableObject {
     }
 
     private func stopStallMonitoring() {
+        memoryMonitor?.cancel()
+        memoryMonitor = nil
+        memoryPressure = .normal
+        asrBacklogged = false
+        refreshPreviewPolicy()
         stallTimer?.cancel()
         stallTimer = nil
         stallDetector.reset()
+    }
+
+    func handleMemoryPressure(_ pressure: DispatchSource.MemoryPressureEvent) {
+        memoryPressure = pressure
+        refreshPreviewPolicy()
+    }
+
+    /// Keep the first preview fast. Under pressure, coalesce repeated drafts
+    /// before sending them to Ollama. No model or preference changes here.
+    private func refreshPreviewPolicy() {
+        let constrained = speechEngineKind == .qwen3ASR && hardwareProfile.memoryGB <= 16
+        let behind = asrBacklogged || translationQueue.isBacklogged
+        let critical = memoryPressure.contains(.critical)
+        let warning = memoryPressure.contains(.warning)
+        if let engine = speechEngine as? Qwen3ASREngine {
+            engine.previewMode = critical || behind ? .suspended : (warning ? .reduced : .normal)
+        }
+        // Qwen itself throttles its snapshots. There is no burst of
+        // per-word callbacks to merge before sending its first preview.
+        translationQueue.useLowLatencyPreviews = speechEngineKind == .qwen3ASR
+        translationQueue.previewRefreshInterval = warning ? 2.5 : (constrained ? 1.5 : 0)
+        translationQueue.setPreviewsSuspended(critical || behind, cancelInFlight: critical)
+        // Suspending an overdue draft may already have drained the queue.
+        guard behind == (asrBacklogged || translationQueue.isBacklogged) else { return }
+
+        if let id = pressureNoticeID, notice?.id == id { notice = nil }
+        pressureNoticeID = nil
+        guard behind || critical || warning else { return }
+        if let existing = notice, existing.severity != .info, existing.id != recognitionStallNotice?.id {
+            return
+        }
+        let reason = behind ? "Captions are at least 10 seconds behind." : "Your Mac is low on memory."
+        let change = critical || behind ? "Translation previews are paused." : "Translation previews update less often."
+        let tip = speechEngineKind == .qwen3ASR
+            ? "Consider Apple recognition or a smaller translation model in Settings."
+            : "Consider a smaller translation model in Settings."
+        let warningNotice = AppNotice(
+            severity: .warning, message: "\(reason) \(change) Final translation stays on. \(tip)",
+            actions: [.openAppSettings]
+        )
+        pressureNoticeID = warningNotice.id
+        notice = warningNotice
     }
 
     private func checkRecognitionStall() {
@@ -935,7 +1021,7 @@ class TranscriptionViewModel: ObservableObject {
     /// recognition result — the recognition language is the prime suspect.
     func handleRecognitionStall(source: AudioSource) {
         // A live error (permission lost, stream interrupted) outranks this warning.
-        guard notice?.severity != .error else { return }
+        guard notice?.severity != .error, pressureNoticeID == nil else { return }
         appLog("[TranscriptionVM] ⚠️ [\(source.rawValue)] lane audible for 8s+ but no recognition results")
         let stallNotice = AppNotice(
             severity: .warning,
@@ -1144,6 +1230,10 @@ class TranscriptionViewModel: ObservableObject {
                     notice = .error("Could not start Ollama: \(error.localizedDescription)")
                 }
             }
+        case .retryTranslations:
+            // Iterate in capture order, including rows trimmed from the screen.
+            let ids = sessionTranscript.entries.map(\.id).filter(failedTranslations.contains)
+            for id in ids { retryTranslation(id: id) }
         case .retryCapture:
             notice = nil
             Task { await start() }
@@ -1227,6 +1317,14 @@ class TranscriptionViewModel: ObservableObject {
         }
     }
 
+    /// The capture service already stopped its inputs. Drain recognition
+    /// and finalized translations in the same order as a manual stop.
+    private func finishInterruptedCapture() {
+        guard captureState == .capturing else { return }
+        beginStopping()
+        Task { await finishStopping() }
+    }
+
     /// Stop capturing. Ignored (with a log line) unless capturing — a stop
     /// request during startup must not tear down a half-started session.
     func stop() async {
@@ -1234,20 +1332,33 @@ class TranscriptionViewModel: ObservableObject {
             appLog("[TranscriptionVM] ⏭ stop() ignored — capture is \(captureState.rawValue)")
             return
         }
+        beginStopping()
+        await audioCaptureService.stopCapture()
+        await finishStopping()
+    }
+
+    private func beginStopping() {
         captureState = .stopping
         captureStartedAt = nil
+        captureLaneSyncTask?.cancel()
         stopStallMonitoring()
         stopOllamaPatrol()
         micSilenceNoticeId = nil
         modelDownloadNoticeId = nil
-        await audioCaptureService.stopCapture()
-        translationQueue.cancelAll()
+    }
+
+    private func finishStopping() async {
+        // An unmute may be waiting for permission or model startup. Let
+        // its cleanup finish before a new session can reuse the inputs.
+        await captureLaneSyncTask?.value
+        captureLaneSyncTask = nil
+        // Stop accepting audio, but let committed rows finish translating.
+        // The recognizer may still deliver a last correction during stop().
+        translationQueue.cancel(segmentIds: Set(liveDraftSegmentIds.values))
         await speechEngine.stop()
         recognitionLanes = []
-        liveDrafts.removeAll()
-        liveTranslations.removeAll()
-        liveSourceText = ""
-        liveTranslation = ""
+        for lane in AudioSource.allCases { finalizeLaneDraft(lane) }
+        if isPaused { togglePause() }
         clearTransientSegmentBookkeeping()
 
         captureState = .idle
@@ -1264,6 +1375,7 @@ class TranscriptionViewModel: ObservableObject {
         if isPaused {
             translationQueue.cancelAll()
             liveTranslations.removeAll()
+            completedPreviews.removeAll()
             liveTranslation = ""
             // cancelAll() drops queued and in-flight work; mark those segments
             // as pending (and discard partial streaming output) so they are
@@ -1279,21 +1391,48 @@ class TranscriptionViewModel: ObservableObject {
 
     /// Re-enqueue segments that finalized while paused or were canceled by pausing
     private func resumePendingTranslations() {
-        for idx in segments.indices where segments[idx].state == .pending {
-            segments[idx].state = .translating
-            let context = settings.contextAware ? caption.getContextForTranslation() : []
-            translationQueue.enqueue(
-                segmentId: segments[idx].id,
-                text: segments[idx].sourceText,
-                context: context,
-                priority: .high,
-                isFinal: true
-            )
+        // Rows can leave the visible window while paused. The session is
+        // authoritative, and failed rows wait for an explicit retry.
+        for index in segments.indices where segments[index].state == .pending {
+            segments[index].state = .translating
         }
+        for entry in sessionTranscript.entries
+            where entry.translatedText.isEmpty && !failedTranslations.contains(entry.id) {
+            translationQueue.enqueue(segmentId: entry.id, text: entry.sourceText,
+                                     context: settings.contextAware ? caption.getContextForTranslation() : [],
+                                     priority: .high)
+        }
+    }
+
+    /// A retry reuses its original row and reads the current model and context.
+    /// Remove the ID synchronously so double clicks cannot submit twice.
+    func retryTranslation(id: UUID) {
+        guard let entry = sessionTranscript.entries.first(where: { $0.id == id }),
+              entry.translatedText.isEmpty, failedTranslations.remove(id) != nil else { return }
+        if let index = segments.firstIndex(where: { $0.id == id }) {
+            segments[index].translatedText = ""
+            segments[index].state = isPaused ? .pending : .translating
+        }
+        clearResolvedTranslationNotice()
+        guard !isPaused else { return }
+        translationQueue.enqueue(segmentId: id, text: entry.sourceText,
+                                 context: settings.contextAware ? caption.getContextForTranslation() : [],
+                                 priority: .high)
+    }
+
+    private func clearResolvedTranslationNotice() {
+        guard failedTranslations.isEmpty else { return }
+        if let id = translationFailureNoticeID, notice?.id == id { notice = nil }
+        translationFailureNoticeID = nil
     }
 
     /// Clear all transcriptions and translations
     func clear() {
+        translationQueue.cancelAll()
+        liveDraftSegmentIds.removeAll()
+        completedPreviews.removeAll()
+        failedTranslations.removeAll()
+        clearResolvedTranslationNotice()
         segments.removeAll()
         liveSourceText = ""
         liveTranslation = ""
@@ -1367,6 +1506,23 @@ class TranscriptionViewModel: ObservableObject {
         Task { await restartLanesForLanguageChange(lanesToRestart) }
     }
 
+    /// HUD meter mute switch: turn one capture input off/on. While capturing,
+    /// the lane's capture + recognition stop or start live — the session,
+    /// transcript, and the sibling lane keep running. Idle changes ride the
+    /// next start(). Shares the settings page's application path, so both
+    /// entries stay in sync.
+    func setCaptureEnabled(_ enabled: Bool, for source: AudioSource) {
+        let current = source == .system ? settings.captureSystemAudio : settings.captureMicrophone
+        guard enabled != current else { return }
+        var newSettings = settings
+        if source == .system {
+            newSettings.captureSystemAudio = enabled
+        } else {
+            newSettings.captureMicrophone = enabled
+        }
+        updateSettings(newSettings)
+    }
+
     /// HUD language menu: change one lane's recognition language. `nil` for
     /// the microphone lane means "same as system audio". While capturing, only
     /// the affected lanes restart their recognition — the switch takes effect
@@ -1412,6 +1568,14 @@ class TranscriptionViewModel: ObservableObject {
             microphoneDeviceUID: newSettings.microphoneDeviceUID
         )
         ollamaService.updateSettings(newSettings)
+        completedPreviews.removeAll()
+        refreshPreviewPolicy()
+        if !newSettings.liveDraftTranslation || oldSettings.targetLanguage != newSettings.targetLanguage
+            || oldSettings.ollamaURL != newSettings.ollamaURL || oldSettings.ollamaModel != newSettings.ollamaModel
+            || oldSettings.contextAware != newSettings.contextAware || oldSettings.customPrompt != newSettings.customPrompt
+            || oldSettings.maxContextEntries != newSettings.maxContextEntries {
+            for lane in AudioSource.allCases { cancelLiveDraft(for: lane) }
+        }
         caption.maxContextEntries = newSettings.maxContextEntries
         trimSegmentsIfNeeded()
 
@@ -1432,12 +1596,18 @@ class TranscriptionViewModel: ObservableObject {
             speechEngine.setLanguage(newSettings.sourceLanguage)
         }
 
+        // Capture-input toggles apply live while capturing: the affected
+        // lanes stop/start without a session restart (syncCaptureLanesWithSettings).
+        if isCapturing,
+           oldSettings.captureSystemAudio != newSettings.captureSystemAudio
+               || oldSettings.captureMicrophone != newSettings.captureMicrophone {
+            scheduleCaptureLaneSync()
+        }
+
         // Notify user if a restart is needed for certain settings. Language
-        // changes apply live and no longer need one.
+        // and capture-input changes apply live and no longer need one.
         if isCapturing {
-            let needsRestart = oldSettings.captureSystemAudio != newSettings.captureSystemAudio
-                || oldSettings.captureMicrophone != newSettings.captureMicrophone
-                || oldSettings.microphoneDeviceUID != newSettings.microphoneDeviceUID
+            let needsRestart = oldSettings.microphoneDeviceUID != newSettings.microphoneDeviceUID
                 || oldSettings.ollamaModel != newSettings.ollamaModel
                 || oldSettings.speechEnginePreference != newSettings.speechEnginePreference
             if needsRestart {
@@ -1497,6 +1667,98 @@ class TranscriptionViewModel: ObservableObject {
         return lanesToRestart
     }
 
+    /// Serialized live capture-lane sync: rapid toggles (HUD mute switch or
+    /// settings page) queue up instead of interleaving their stop/start
+    /// surgery on the same lanes.
+    private var captureLaneSyncTask: Task<Void, Never>?
+
+    private func scheduleCaptureLaneSync() {
+        let previous = captureLaneSyncTask
+        captureLaneSyncTask = Task { [weak self] in
+            await previous?.value
+            await self?.syncCaptureLanesWithSettings()
+        }
+    }
+
+    /// Add/remove capture + recognition lanes to match the current settings,
+    /// live. Stopped lanes flush their pending draft as a caption (same
+    /// semantics as a language restart); started lanes get a fresh stall
+    /// budget. With every input muted the session stays open — the transcript
+    /// survives and unmuting resumes without a new start().
+    private func syncCaptureLanesWithSettings() async {
+        guard captureState == .capturing else { return }
+        let session = captureSessionId
+
+        let (desired, droppedMicrophoneLane) = SpeechEngineSelection.effectiveSources(enabledCaptureSources, for: speechEngineKind)
+        func stillRequested(_ lane: AudioSource) -> Bool {
+            captureState == .capturing && captureSessionId == session &&
+                SpeechEngineSelection.effectiveSources(enabledCaptureSources, for: speechEngineKind).0.contains(lane)
+        }
+
+        let running = recognitionLanes
+        let toStop = running.filter { !desired.contains($0) }
+        let toStart = desired.filter { !running.contains($0) }
+
+        for lane in toStop {
+            guard captureState == .capturing, captureSessionId == session else { return }
+            appLog("[TranscriptionVM] 🔇 muting [\(lane.rawValue)] input live")
+            await audioCaptureService.stopLane(lane)
+            guard captureState == .capturing, captureSessionId == session else { return }
+            await speechEngine.stopLane(lane)
+            guard captureState == .capturing, captureSessionId == session else { return }
+            finalizeLaneDraft(lane)
+            recognitionLanes.removeAll { $0 == lane }
+            stallDetector.resetLane(lane)
+        }
+
+        for lane in toStart {
+            guard stillRequested(lane) else { continue }
+            appLog("[TranscriptionVM] 🔊 unmuting [\(lane.rawValue)] input live")
+            do {
+                try await audioCaptureService.startLane(lane)
+                guard stillRequested(lane) else {
+                    await audioCaptureService.stopLane(lane)
+                    continue
+                }
+                try await speechEngine.startLane(lane, language: settings.language(for: lane))
+                guard stillRequested(lane) else {
+                    await audioCaptureService.stopLane(lane)
+                    await speechEngine.stopLane(lane)
+                    finalizeLaneDraft(lane)
+                    continue
+                }
+                if !recognitionLanes.contains(lane) { recognitionLanes.append(lane) }
+                stallDetector.resetLane(lane)
+            } catch {
+                appLog("[TranscriptionVM] ⚠️ could not enable [\(lane.rawValue)] input: \(error.localizedDescription)")
+                // Do not leave an input recording if recognition rejected it.
+                await audioCaptureService.stopLane(lane)
+                guard stillRequested(lane) else { continue }
+                notice = .error("Could not turn on \(lane == .system ? "system audio" : "microphone") input: \(error.localizedDescription)")
+                // Keep settings truthful about what is running: revert the
+                // intent for the lane that failed to start.
+                var reverted = settings
+                if lane == .system {
+                    reverted.captureSystemAudio = false
+                } else {
+                    reverted.captureMicrophone = false
+                }
+                settings = reverted
+                _ = reverted.save()
+                audioCaptureService.config = AudioCaptureConfig(
+                    captureSystemAudio: reverted.captureSystemAudio,
+                    captureMicrophone: reverted.captureMicrophone,
+                    microphoneDeviceUID: reverted.microphoneDeviceUID
+                )
+            }
+        }
+
+        guard captureState == .capturing, captureSessionId == session else { return }
+        if droppedMicrophoneLane, notice?.severity != .error {
+            notice = .warning("Capturing system audio and the microphone at the same time needs macOS 26 or later — capturing system audio only.")
+        }
+    }
+
     /// Restart the given lanes' recognition with their configured language,
     /// one lane at a time. A lane that isn't running (dropped by the legacy
     /// single-task engine, or never started) is skipped; a lane that fails to
@@ -1546,15 +1808,11 @@ class TranscriptionViewModel: ObservableObject {
         captionSegmenters[lane]?.reset()
         captionSegmenters[lane] = nil
         liveDrafts[lane] = nil
-        liveTranslations[lane] = nil
-        if let draftId = liveDraftSegmentIds.removeValue(forKey: lane) {
-            translationQueue.cancel(segmentIds: [draftId])
-        }
+        cancelLiveDraft(for: lane)
         // Segments of the finished task can no longer be rolled back.
         activeTranscriptionTaskIds[lane] = nil
         activeTaskSegmentIds[lane] = []
         refreshLiveSourceText()
-        refreshLiveTranslation()
 
         if !draft.isEmpty {
             appendFinalizedSegment(text: draft, lane: lane, trackForRollback: false)
@@ -1571,14 +1829,17 @@ class TranscriptionViewModel: ObservableObject {
         stallDetector.registerResult(for: lane)
         retractRecognitionStallNotice(for: lane)
 
-        if activeTranscriptionTaskIds[lane] != result.id {
+        let changedTurn = activeTranscriptionTaskIds[lane] != result.id
+        if changedTurn {
             activeTranscriptionTaskIds[lane] = result.id
             // Segments from a finished ASR task can no longer be rolled back
             activeTaskSegmentIds[lane] = []
         }
 
         let segmenter = captionSegmenters[lane] ?? {
-            let s = CaptionSegmenter()
+            // Qwen re-decodes a bounded (at most 14s) window. An early
+            // full stop often disappears when the speaker keeps talking.
+            let s = CaptionSegmenter(waitForFinal: speechEngineKind == .qwen3ASR)
             captionSegmenters[lane] = s
             return s
         }()
@@ -1586,6 +1847,15 @@ class TranscriptionViewModel: ObservableObject {
         let (newlyFinalized, draft, invalidatedTailCount, flushedFromPreviousTask) = segmenter.process(result: result)
         liveDrafts[lane] = draft
         refreshLiveSourceText()
+
+        // Retire only this lane's preview before a final preempts the queue.
+        // Otherwise an old timer or pending snapshot could refill the live area.
+        let reusable = changedTurn ? nil : completedPreviews[lane]
+        let preview = !isPaused && captureState != .stopping
+            && settings.liveDraftTranslation && TextUtils.hasSpeechContent(draft)
+        if changedTurn || !preview || !newlyFinalized.isEmpty || flushedFromPreviousTask != nil || invalidatedTailCount > 0 {
+            cancelLiveDraft(for: lane)
+        }
 
         if invalidatedTailCount > 0 {
             rollbackTailSegments(count: invalidatedTailCount, source: lane)
@@ -1599,18 +1869,23 @@ class TranscriptionViewModel: ObservableObject {
             appendFinalizedSegment(text: flushed, lane: lane, trackForRollback: false)
         }
 
-        for text in newlyFinalized {
-            appendFinalizedSegment(text: text, lane: lane, trackForRollback: true)
+        for (index, text) in newlyFinalized.enumerated() {
+            let match = index == 0 && invalidatedTailCount == 0 && flushedFromPreviousTask == nil
+                && reusable?.originalText == text ? reusable : nil
+            appendFinalizedSegment(text: text, lane: lane, trackForRollback: true, preview: match)
         }
 
-        updateLiveDraftTranslation(draft: draft, didFinalize: !newlyFinalized.isEmpty || flushedFromPreviousTask != nil, source: lane)
+        if preview {
+            enqueueLiveDraft(draft, source: lane)
+        }
     }
 
     /// Emit one finalized caption: create the segment, send it to translation
     /// and context. Only segments of the lane's ACTIVE ASR task are tracked
     /// for rollback — a flushed leftover from a finished task can no longer be
     /// revised by the recognizer.
-    private func appendFinalizedSegment(text: String, lane: AudioSource, trackForRollback: Bool) {
+    private func appendFinalizedSegment(text: String, lane: AudioSource, trackForRollback: Bool,
+                                        preview: TranslationQueueResult? = nil) {
         let newSegment = TranslationSegment(sourceText: text, state: isPaused ? .pending : .translating, source: lane)
         if trackForRollback {
             activeTaskSegmentIds[lane, default: []].append(newSegment.id)
@@ -1626,7 +1901,12 @@ class TranscriptionViewModel: ObservableObject {
 
         caption.updateOriginal(text)
 
-        if !isPaused {
+        if !isPaused, let preview {
+            handleTranslationResult(.init(
+                segmentId: newSegment.id, originalText: text, translatedText: preview.translatedText,
+                latencyMs: preview.latencyMs, success: true
+            ))
+        } else if !isPaused {
             let context = settings.contextAware ? caption.getContextForTranslation() : []
             translationQueue.enqueue(
                 segmentId: newSegment.id,
@@ -1657,28 +1937,17 @@ class TranscriptionViewModel: ObservableObject {
         return parts.joined(separator: "\n")
     }
 
-    /// Translate the in-progress draft for lower perceived latency. The result is
-    /// volatile (debounced, preemptible by final segments) and shown only in the
-    /// live area — it never enters `segments`, history, or translation context.
-    private func updateLiveDraftTranslation(draft: String, didFinalize: Bool, source: AudioSource) {
-        // A finalized cut means the previous draft's translation is now stale:
-        // its text became a real segment that gets its own final translation.
-        if didFinalize {
-            liveTranslations[source] = nil
+    private func cancelLiveDraft(for source: AudioSource) {
+        completedPreviews[source] = nil
+        if let draftId = liveDraftSegmentIds.removeValue(forKey: source) {
+            translationQueue.cancel(segmentIds: [draftId])
         }
+        liveTranslations[source] = nil
+        refreshLiveTranslation()
+    }
 
-        guard !isPaused, settings.liveDraftTranslation else {
-            liveTranslations[source] = nil
-            refreshLiveTranslation()
-            return
-        }
-
-        if draft.isEmpty {
-            liveTranslations[source] = nil
-            refreshLiveTranslation()
-            return
-        }
-
+    /// A preview is transient. Only finalized segments enter history and context.
+    private func enqueueLiveDraft(_ draft: String, source: AudioSource) {
         let draftId = liveDraftSegmentIds[source] ?? {
             let id = UUID()
             liveDraftSegmentIds[source] = id
@@ -1705,6 +1974,11 @@ class TranscriptionViewModel: ObservableObject {
         // must not touch segments, history, or translation context.
         if let lane = liveDraftSegmentIds.first(where: { $0.value == result.segmentId })?.key {
             if result.success {
+                // A compact preview did not use the full conversation.
+                // Even identical words need a contextual final translation.
+                let compact = translationQueue.useLowLatencyPreviews
+                    && ollamaService.usesCompactPreview(for: result.originalText)
+                completedPreviews[lane] = compact || cleanedText.isEmpty ? nil : result
                 liveTranslations[lane] = cleanedText
                 refreshLiveTranslation()
                 lastLatencyMs = result.latencyMs
@@ -1741,6 +2015,7 @@ class TranscriptionViewModel: ObservableObject {
                 historyEntryIdsBySegmentId[result.segmentId] = entry.id
             }
             caption.addToContext(entry)
+            completedPreviews.removeAll()
 
             // History persistence is opt-in; without consent nothing is written
             // to disk. Existing entries are retained, never silently deleted.
@@ -1759,6 +2034,13 @@ class TranscriptionViewModel: ObservableObject {
                 translationHistory.removeFirst()
             }
         } else {
+            failedTranslations.insert(result.segmentId)
+            if notice?.severity != .error || isOllamaServiceErrorNotice || notice?.id == translationFailureNoticeID {
+                let failure = AppNotice.error("Translation failed. " + cleanedText,
+                                              actions: [.retryTranslations, .openAppSettings])
+                translationFailureNoticeID = failure.id
+                notice = failure
+            }
             if let idx {
                 segments[idx].state = .failed
                 segments[idx].translatedText = "Error: \(cleanedText)"
@@ -1766,7 +2048,7 @@ class TranscriptionViewModel: ObservableObject {
         }
 
         lastLatencyMs = result.latencyMs
-        caption.updateTranslation(cleanedText)
+        if result.success { caption.updateTranslation(cleanedText) }
     }
 
     private func trimSegmentsIfNeeded() {
@@ -1789,6 +2071,8 @@ class TranscriptionViewModel: ObservableObject {
         translationQueue.cancel(segmentIds: staleSegmentIds)
         segments.removeAll { staleSegmentIds.contains($0.id) }
         sessionTranscript.remove(ids: staleSegmentIds)
+        failedTranslations.subtract(staleSegmentIds)
+        clearResolvedTranslationNotice()
 
         let staleHistoryIds = Set(staleSegmentIds.compactMap { historyEntryIdsBySegmentId[$0] })
         if !staleHistoryIds.isEmpty {

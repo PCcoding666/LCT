@@ -77,6 +77,16 @@ protocol SpeechRecognitionEngine: AnyObject, Sendable {
     /// what happened, and the error is rethrown.
     func restartLane(_ source: AudioSource, language: SourceLanguage) async throws
 
+    /// Stop one lane live (muting an input mid-session), flushing its pending
+    /// results, while every other lane keeps running. A lane that isn't
+    /// running is a no-op.
+    func stopLane(_ source: AudioSource) async
+
+    /// Start one lane live while the engine's other lanes keep running —
+    /// re-enabling a muted input mid-session. On failure the lane stays
+    /// stopped, `lastError` describes what happened, and the error is rethrown.
+    func startLane(_ source: AudioSource, language: SourceLanguage) async throws
+
     /// On-device availability of every source language on this device (which
     /// languages the language menu lists, and which need a model download).
     func languageAvailability() async -> [SourceLanguage: LanguageAvailability]
@@ -116,19 +126,12 @@ enum SpeechEngineSelection {
         transcriberEngineAvailable ? .speechTranscriber : .sfSpeechRecognizer
     }
 
-    /// Resolve the user's engine preference against what this device can
-    /// actually run. Qwen3 requires the preference, Apple Silicon, and a
-    /// completed model download; anything missing falls back to the Apple
-    /// engines so capture never dead-ends on an unavailable opt-in.
+    /// The user's choice is stable even if a model is missing. Validate
+    /// availability before acquiring permissions or starting either service.
     static func resolveKind(
-        preference: SpeechEnginePreference,
-        qwen3Available: Bool,
-        transcriberEngineAvailable: Bool
+        preference: SpeechEnginePreference, transcriberEngineAvailable: Bool
     ) -> SpeechEngineKind {
-        if preference == .qwen3, qwen3Available {
-            return .qwen3ASR
-        }
-        return engineKind(transcriberEngineAvailable: transcriberEngineAvailable)
+        preference == .qwen3 ? .qwen3ASR : engineKind(transcriberEngineAvailable: transcriberEngineAvailable)
     }
 
     /// Restrict requested capture lanes to what the engine can actually run.

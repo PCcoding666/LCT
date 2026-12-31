@@ -25,6 +25,7 @@ let package = Package(
             name: "LCTMac",
             dependencies: [
                 .product(name: "SQLite", package: "SQLite.swift"),
+                .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "Qwen3ASR", package: "speech-swift"),
                 .product(name: "SpeechVAD", package: "speech-swift"),
                 .product(name: "AudioCommon", package: "speech-swift")

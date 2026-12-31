@@ -40,6 +40,10 @@ final class SystemAudioDeniedNoticeTests: XCTestCase {
 
         func restartLane(_ source: AudioSource, language: SourceLanguage) async throws {}
 
+        func stopLane(_ source: AudioSource) async {}
+
+        func startLane(_ source: AudioSource, language: SourceLanguage) async throws {}
+
         func languageAvailability() async -> [SourceLanguage: LanguageAvailability] { [:] }
 
         nonisolated func appendAudioBuffer(_ buffer: AVAudioPCMBuffer, source: AudioSource) {}
@@ -146,7 +150,9 @@ final class SystemAudioDeniedNoticeTests: XCTestCase {
 
         captureService.onSystemAudioAuthorizationDenied?(false)
 
-        XCTAssertEqual(viewModel.captureState, .idle)
+        XCTAssertEqual(viewModel.captureState, .stopping)
+        let stopped = await waitForCondition { viewModel.captureState == .idle }
+        XCTAssertTrue(stopped)
         XCTAssertNil(viewModel.captureStartedAt)
         let engineStopped = await waitForCondition { engine.stopCallCount == 1 }
         XCTAssertTrue(engineStopped, "ending the session must stop speech recognition")
@@ -185,6 +191,7 @@ final class SystemAudioDeniedNoticeTests: XCTestCase {
         captureService.onSystemAudioAuthorizationDenied?(false)
 
         XCTAssertEqual(viewModel.notice, sentinel, "an existing error must not be replaced")
-        XCTAssertEqual(viewModel.captureState, .idle, "the session still winds down")
+        let stopped = await waitForCondition { viewModel.captureState == .idle }
+        XCTAssertTrue(stopped, "the session still winds down")
     }
 }

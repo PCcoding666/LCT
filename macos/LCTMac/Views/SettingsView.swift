@@ -122,14 +122,20 @@ struct SettingsView: View {
                     HStack {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(.red)
-                        Text("Qwen3-ASR needs Apple Silicon — this Mac cannot run it. The Apple engine will be used instead.")
+                        Text("Qwen3-ASR needs Apple Silicon — this Mac cannot run it. Choose Apple to use on-device recognition.")
                             .font(.caption)
                             .foregroundStyle(.red)
                     }
                 } else {
-                    Text("Qwen3-ASR-1.7B (8-bit): \(ByteFormatting.string(QwenModelStore.asrDownloadBytes)) download · 16 GB RAM recommended. Applies on the next Start.")
+                    Text("Qwen3-ASR-1.7B (8-bit): \(ByteFormatting.string(QwenModelStore.asrDownloadBytes)) download · Applies on the next Start.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+
+                    if hardware.memoryGB <= 16 && localSettings.isLocalOllama {
+                        Label("On this Mac, running two local models can delay captions. LCT limits preview work. Choose Apple recognition or a smaller translation model if needed.", systemImage: "memorychip")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
 
                     Toggle("Download from China mirror (hf-mirror.com)", isOn: $localSettings.useHuggingFaceMirror)
                         .help("Fetch the model from the hf-mirror.com China mirror instead of huggingface.co. Useful when the official Hub is slow or unreachable.")

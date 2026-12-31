@@ -120,6 +120,7 @@ class OllamaService: ObservableObject {
     @Published private(set) var lastError: String?
 
     private var settings: AppSettings
+    private(set) var settingsRevision: UInt64 = 0
     private var session: URLSession
     private let injectedSession: URLSession?
 
@@ -161,6 +162,7 @@ class OllamaService: ObservableObject {
 
     /// Update settings
     func updateSettings(_ newSettings: AppSettings) {
+        if settings != newSettings { settingsRevision &+= 1 }
         let shouldRebuildSession = settings.ollamaTimeout != newSettings.ollamaTimeout
         self.settings = newSettings
 
@@ -254,15 +256,23 @@ class OllamaService: ObservableObject {
         return [OllamaMessage(role: "user", content: prompt)]
     }
 
-    /// Build messages for standard chat models
-    private func buildStandardMessages(text: String, context: [TranslationEntry]) -> [OllamaMessage] {
-        var messages: [OllamaMessage] = [
-            OllamaMessage(role: "system", content: settings.translationPrompt)
-        ]
+    private var usesTranslateGemma: Bool {
+        settings.translationModelType == .translateGemma || settings.ollamaModel.lowercased().contains("translategemma")
+    }
+
+    /// Compact previews omit examples and must never be promoted to final translations.
+    func usesCompactPreview(for text: String) -> Bool {
+        !usesTranslateGemma && settings.customPrompt.isEmpty && !text.isEmpty && text.count <= 80
+    }
+
+    private func buildStandardMessages(
+        text: String, context: [TranslationEntry], systemPrompt: String
+    ) -> [OllamaMessage] {
+        var messages = [OllamaMessage(role: "system", content: systemPrompt)]
 
         // Add context from previous translations (if context-aware)
         if settings.contextAware {
-            for entry in context.suffix(settings.maxContextEntries) {
+            for entry in context.suffix(max(0, settings.maxContextEntries)) {
                 messages.append(OllamaMessage(role: "user", content: "🔤 \(entry.sourceText) 🔤"))
                 messages.append(OllamaMessage(role: "assistant", content: entry.translatedText))
             }
@@ -273,191 +283,160 @@ class OllamaService: ObservableObject {
         return messages
     }
 
-    /// Translate text using Ollama
-    func translate(text: String, context: [TranslationEntry] = []) async throws -> (String, Int) {
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return ("", 0)
-        }
+    /// One budget covers the original request and any corrective response.
+    var requestTimeout: TimeInterval { TimeInterval(max(settings.ollamaTimeout, 1)) }
 
-        let startTime = Date()
+    func translate(text: String, context: [TranslationEntry] = []) async throws -> (String, Int) {
+        try await performTranslation(text: text, context: context, onUpdate: nil)
+    }
+
+    /// Publishes the full visible caption on the MainActor, in stream order.
+    /// A revised answer may replace text that has already been displayed.
+    func translateStreaming(
+        text: String, context: [TranslationEntry] = [], isPreview: Bool = false,
+        onUpdate: @escaping @MainActor (String) -> Void
+    ) async throws -> Int {
+        try await performTranslation(text: text, context: context, isPreview: isPreview, onUpdate: onUpdate).1
+    }
+
+    private func performTranslation(
+        text: String, context: [TranslationEntry], isPreview: Bool = false, onUpdate: (@MainActor (String) -> Void)?
+    ) async throws -> (String, Int) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return ("", 0) }
+        guard let url = chatEndpointURL else { throw OllamaError.invalidURL }
+        let start = ProcessInfo.processInfo.systemUptime
+        let deadline = start + requestTimeout
+        let original = settings
+        let transport = session
         isTranslating = true
         defer { isTranslating = false }
 
-        guard let url = chatEndpointURL else {
-            throw OllamaError.invalidURL
-        }
-
-        // Build messages based on model type
-        let messages: [OllamaMessage]
-        let isTranslateGemma = settings.ollamaModel.lowercased().contains("translategemma")
-        let modelType = isTranslateGemma ? TranslationModelType.translateGemma : settings.translationModelType
-
-        switch modelType {
-        case .translateGemma:
+        let gemma = usesTranslateGemma
+        let standard = !gemma && original.customPrompt.isEmpty
+        // Even when we omit examples from the request, use the allowed history
+        // locally to disambiguate terms in the current fragment.
+        let history = original.contextAware ? context.suffix(max(0, original.maxContextEntries)).map(\.sourceText) : []
+        let quality = TranslationQuality.Policy(source: text, context: history, target: original.targetLanguage)
+        var messages: [OllamaMessage]
+        if gemma {
             messages = buildTranslateGemmaMessages(text: text, context: context)
-        case .standard:
-            messages = buildStandardMessages(text: text, context: context)
+        } else {
+            let compact = isPreview && usesCompactPreview(for: text)
+            let prompt = compact
+                ? "Translate the 🔤 speech fragment into \(original.targetLanguage.displayName). Return only the translation, no markers. Preserve names, terms, numbers and units."
+                : original.translationPrompt
+            messages = buildStandardMessages(
+                text: text, context: compact ? [] : context, systemPrompt: standard ? prompt + quality.glossary : prompt
+            )
         }
-
-        let request = OllamaChatRequest(
-            model: settings.ollamaModel,
-            messages: messages,
-            stream: false,
-            temperature: settings.translationModelType == .translateGemma ? 0.1 : settings.ollamaTemperature,
-            keepAlive: keepAliveValue,
-            think: false
-        )
-
-        var urlRequest = URLRequest(url: url)
-        urlRequest.httpMethod = "POST"
-        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.httpBody = try JSONEncoder().encode(request)
 
         do {
-            let (data, response) = try await session.data(for: urlRequest)
-
-            guard let httpResponse = response as? HTTPURLResponse else {
-                throw OllamaError.invalidResponse
-            }
-
-            guard httpResponse.statusCode == 200 else {
-                if httpResponse.statusCode == 404 {
-                    throw OllamaError.modelNotLoaded
+            var correcting = false
+            while true {
+                try Task.checkCancellation()
+                let remaining = deadline - ProcessInfo.processInfo.systemUptime
+                guard remaining > 0 else { throw OllamaError.timeout }
+                let request = OllamaChatRequest(
+                    model: original.ollamaModel, messages: messages, stream: onUpdate != nil,
+                    temperature: original.translationModelType == .translateGemma ? 0.1 : original.ollamaTemperature,
+                    keepAlive: original.modelKeepAlive.ollamaValue, think: false
+                )
+                var urlRequest = URLRequest(url: url, timeoutInterval: remaining)
+                urlRequest.httpMethod = "POST"
+                urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                urlRequest.httpBody = try JSONEncoder().encode(request)
+                let answer = try await readTranslation(
+                    urlRequest, transport: transport, quality: quality, onUpdate: onUpdate
+                )
+                try Task.checkCancellation()
+                guard ProcessInfo.processInfo.systemUptime < deadline else { throw OllamaError.timeout }
+                guard let issue = quality.check(answer).issue else {
+                    lastError = nil
+                    return (answer, Int((ProcessInfo.processInfo.systemUptime - start) * 1_000))
                 }
-                throw OllamaError.httpError(httpResponse.statusCode)
+
+                // Never replay content after a settings change or inject chat
+                // instructions into custom prompts or a dedicated translator.
+                onUpdate?("")
+                guard !correcting, standard, settings == original else { throw issue }
+                correcting = true
+                // Drop examples on this attempt. Do not feed the failed output
+                // into the conversation as an example of correct terminology.
+                let correction = issue.errorDescription ?? ""
+                let instruction = "\n\(correction) Translate the entire marked passage into \(original.targetLanguage.displayName). Output only the corrected translation, keeping all numbers and units."
+                messages = [
+                    OllamaMessage(role: "system", content: original.translationPrompt + quality.glossary + instruction),
+                    OllamaMessage(role: "user", content: "🔤 \(text) 🔤"),
+                ]
             }
-
-            let ollamaResponse = try JSONDecoder().decode(OllamaChatResponse.self, from: data)
-
-            let latencyMs = Int(Date().timeIntervalSince(startTime) * 1000)
-            var output = OllamaTranslationOutput()
-            output.append(ollamaResponse.message?.content ?? "")
-            output.flushPartialMarker()
-
-            lastError = nil
-            return (output.text.trimmingCharacters(in: .whitespacesAndNewlines), latencyMs)
-
         } catch is CancellationError {
-            // Deliberate cancellation (pause, ASR rollback, preemption) — not a network failure
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
+        } catch let error as TranslationQualityError {
+            // A caption failure is not a connection failure.
+            throw error
         } catch let error as OllamaError {
-            appLog("[OllamaService] ❌ OllamaError in translate: \(error.localizedDescription)")
             lastError = error.localizedDescription
             throw error
         } catch let error as URLError {
             let mappedError = mapURLError(error)
-            appLog("[OllamaService] ❌ URLError in translate: \(mappedError.localizedDescription)")
             lastError = mappedError.localizedDescription
             throw mappedError
         } catch {
-            appLog("[OllamaService] ❌ Unknown error in translate: \(error.localizedDescription)")
             lastError = error.localizedDescription
             throw OllamaError.networkError(error)
         }
     }
 
-    /// Publishes the full visible caption on the MainActor, in stream order.
-    /// A revised answer may replace text that has already been displayed.
-    func translateStreaming(text: String, context: [TranslationEntry] = [], onUpdate: @escaping @MainActor (String) -> Void) async throws -> Int {
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return 0
-        }
-
-        let startTime = Date()
-        isTranslating = true
-        defer { isTranslating = false }
-
-        guard let url = chatEndpointURL else {
-            throw OllamaError.invalidURL
-        }
-
-        // Build messages based on model type
-        let messages: [OllamaMessage]
-        let isTranslateGemma = settings.ollamaModel.lowercased().contains("translategemma")
-        let modelType = isTranslateGemma ? TranslationModelType.translateGemma : settings.translationModelType
-
-        switch modelType {
-        case .translateGemma:
-            messages = buildTranslateGemmaMessages(text: text, context: context)
-        case .standard:
-            messages = buildStandardMessages(text: text, context: context)
-        }
-
-        let request = OllamaChatRequest(
-            model: settings.ollamaModel,
-            messages: messages,
-            stream: true,  // Enable streaming
-            temperature: settings.translationModelType == .translateGemma ? 0.1 : settings.ollamaTemperature,
-            keepAlive: keepAliveValue,
-            think: false
-        )
-
-        var urlRequest = URLRequest(url: url)
-        urlRequest.httpMethod = "POST"
-        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.httpBody = try JSONEncoder().encode(request)
-
-        do {
-            let (asyncBytes, response) = try await session.bytes(for: urlRequest)
-
-            guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-                throw OllamaError.invalidResponse
-            }
-
-            var output = OllamaTranslationOutput()
-            for try await line in asyncBytes.lines {
+    private func readTranslation(
+        _ request: URLRequest, transport: URLSession, quality: TranslationQuality.Policy,
+        onUpdate: (@MainActor (String) -> Void)?
+    ) async throws -> String {
+        var output = OllamaTranslationOutput()
+        if let onUpdate {
+            let (bytes, response) = try await transport.bytes(for: request)
+            try validateChatResponse(response)
+            var lastPublished = ""
+            var completed = false
+            for try await line in bytes.lines {
                 try Task.checkCancellation()
-
-                guard let data = line.data(using: .utf8),
-                      let chunk = try? JSONDecoder().decode(OllamaChatResponse.self, from: data) else {
-                    continue
-                }
-
+                guard let chunk = try? JSONDecoder().decode(OllamaChatResponse.self, from: Data(line.utf8)) else { continue }
                 if let content = chunk.message?.content, !content.isEmpty {
-                    let previous = output.text
                     output.append(content)
-                    if output.text != previous {
+                    if output.text != lastPublished && !quality.shouldHold(output.text) {
+                        lastPublished = output.text
                         onUpdate(output.text)
                     }
                 }
-
                 if chunk.done {
+                    completed = true
                     break
                 }
             }
-
             try Task.checkCancellation()
-            let previous = output.text
+            // The connection can end cleanly between NDJSON chunks. A
+            // truncated preview must not enter the session as a final row.
+            guard completed else { throw OllamaError.invalidResponse }
             output.flushPartialMarker()
-            if output.text != previous {
+            if output.text != lastPublished, quality.check(output.text).issue == nil {
                 onUpdate(output.text)
             }
-
-            let latencyMs = Int(Date().timeIntervalSince(startTime) * 1000)
-            lastError = nil
-            return latencyMs
-
-        } catch is CancellationError {
-            // Deliberate cancellation (pause, ASR rollback, preemption) — not a network failure
-            throw CancellationError()
-        } catch let error as URLError where error.code == .cancelled {
-            throw CancellationError()
-        } catch let error as OllamaError {
-            appLog("[OllamaService] ❌ OllamaError in translateStreaming: \(error.localizedDescription)")
-            lastError = error.localizedDescription
-            throw error
-        } catch let error as URLError {
-            let mappedError = mapURLError(error)
-            appLog("[OllamaService] ❌ URLError in translateStreaming: \(mappedError.localizedDescription)")
-            lastError = mappedError.localizedDescription
-            throw mappedError
-        } catch {
-            appLog("[OllamaService] ❌ Unknown error in translateStreaming: \(error.localizedDescription)")
-            lastError = error.localizedDescription
-            throw OllamaError.networkError(error)
+        } else {
+            let (data, response) = try await transport.data(for: request)
+            try validateChatResponse(response)
+            let reply = try JSONDecoder().decode(OllamaChatResponse.self, from: data)
+            guard reply.done else { throw OllamaError.invalidResponse }
+            output.append(reply.message?.content ?? "")
+            output.flushPartialMarker()
         }
+        return output.text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func validateChatResponse(_ response: URLResponse) throws {
+        guard let http = response as? HTTPURLResponse else { throw OllamaError.invalidResponse }
+        if http.statusCode == 404 { throw OllamaError.modelNotLoaded }
+        guard http.statusCode == 200 else { throw OllamaError.httpError(http.statusCode) }
     }
 
     /// Unload a model from memory by name. Sends only the model name and

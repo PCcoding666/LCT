@@ -22,6 +22,8 @@ final class QuickLanguageSwitchTests: XCTestCase {
         var onModelDownloadStatus: ((SourceLanguage?) -> Void)?
         private(set) var currentLanguage: SourceLanguage = .english
         private(set) var restartedLanes: [(source: AudioSource, language: SourceLanguage)] = []
+        private(set) var stoppedLanes: [AudioSource] = []
+        private(set) var startedLanes: [(source: AudioSource, language: SourceLanguage)] = []
         var availability: [SourceLanguage: LanguageAvailability] = [:]
 
         func setLanguage(_ language: SourceLanguage) {
@@ -34,6 +36,14 @@ final class QuickLanguageSwitchTests: XCTestCase {
 
         func restartLane(_ source: AudioSource, language: SourceLanguage) async throws {
             restartedLanes.append((source, language))
+        }
+
+        func stopLane(_ source: AudioSource) async {
+            stoppedLanes.append(source)
+        }
+
+        func startLane(_ source: AudioSource, language: SourceLanguage) async throws {
+            startedLanes.append((source, language))
         }
 
         func languageAvailability() async -> [SourceLanguage: LanguageAvailability] {
@@ -298,14 +308,18 @@ final class QuickLanguageSwitchTests: XCTestCase {
         XCTAssertEqual(viewModel.settings.targetLanguage, .japanese)
     }
 
-    func testUpdateSettings_CapturingCaptureToggleChange_StillWarns() {
-        let (viewModel, _) = makeCapturingViewModel()
+    func testUpdateSettings_CapturingCaptureToggleChange_AppliesLiveWithoutRestartWarning() async {
+        let (viewModel, engine) = makeCapturingViewModel()
 
         var newSettings = viewModel.settings
         newSettings.captureMicrophone = false
         viewModel.updateSettings(newSettings)
 
-        XCTAssertTrue(viewModel.notice?.message.contains("need a restart") ?? false,
-                      "non-language capture settings keep the restart warning")
+        XCTAssertFalse(viewModel.notice?.message.contains("need a restart") ?? false,
+                       "capture-input toggles apply live — no restart warning")
+        let stopped = await waitFor { engine.stoppedLanes.contains(.microphone) }
+        XCTAssertTrue(stopped, "the settings-page path must mute the lane live too")
+        let lanesUpdated = await waitFor { viewModel.recognitionLanes == [.system] }
+        XCTAssertTrue(lanesUpdated, "the muted lane leaves the running-lane list")
     }
 }

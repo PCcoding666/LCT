@@ -121,8 +121,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Self-test runs are headless diagnostics; they never loaded a model
         // through the app and must not send lifecycle requests.
         let arguments = ProcessInfo.processInfo.arguments
-        if SpeechSelfTestOptions.parse(arguments: arguments) != nil
-            || SpeechDualSelfTestOptions.parse(arguments: arguments) != nil {
+        if SpeechSelfTestOptions.isDiagnosticLaunch(arguments) {
             return .terminateNow
         }
 
