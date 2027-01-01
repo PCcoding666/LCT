@@ -66,6 +66,12 @@ jobs:
         working-directory: macos
         run: ./Scripts/run_tests.sh
 
+      - name: Archive sandboxed Mac App Store target locally
+        working-directory: macos
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: ./Scripts/archive-app-store.sh --check
+
   deliver:
     name: Sign, notarize, and upload DMG
     runs-on: macos-15
